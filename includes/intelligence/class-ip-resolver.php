@@ -29,6 +29,7 @@ final class Ip_Resolver {
 	 * @return string A valid IP address, or an empty string.
 	 */
 	public static function resolve(): string {
+		// phpcs:ignore WordPressVIPMinimum.Variables.ServerVariables.UserControlledHeaders -- validated with FILTER_VALIDATE_IP below.
 		$candidate = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 		if ( '' === $candidate ) {
 			return '';

@@ -62,7 +62,7 @@ final class Recommendation_Rule_Dependency_Hash_Drift implements Recommendation_
 				'pillar'              => __( 'External Scripts', 'vcns-security-automation-manager' ),
 				'surface'             => (string) $row['surface'],
 				'observed'            => sprintf(
-					/* translators: 1: "script" or "style", 2: origin, 3: surface */
+					/* translators: 1: the word script or stylesheet, 2: origin, 3: surface */
 					__( 'Pinned script hash has drifted: the pinned %1$s from %2$s (%3$s) no longer matches its approved hash.', 'vcns-security-automation-manager' ),
 					'style' === $resource_type ? __( 'stylesheet', 'vcns-security-automation-manager' ) : __( 'script', 'vcns-security-automation-manager' ),
 					$origin,

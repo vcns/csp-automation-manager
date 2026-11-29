@@ -358,7 +358,7 @@ define( 'WP_SAM_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 
 $wp_sam_build_channel = WP_SAM_DIR . 'includes/build-channel.php';
 if ( is_readable( $wp_sam_build_channel ) ) {
-	require $wp_sam_build_channel;
+	require $wp_sam_build_channel; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- fixed path under WP_SAM_DIR.
 }
 unset( $wp_sam_build_channel );
 
@@ -385,14 +385,14 @@ spl_autoload_register(
 		// Public includes/ directory.
 		$file = WP_SAM_DIR . 'includes/' . $subdir . $filename;
 		if ( is_readable( $file ) ) {
-			require $file;
+			require $file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- path built from WP_SAM_DIR and a WP_SAM\\ class name.
 			return;
 		}
 
 		// offline/ directory: proprietary modules never committed to the repository.
 		$file = WP_SAM_DIR . 'offline/' . $subdir . $filename;
 		if ( is_readable( $file ) ) {
-			require $file;
+			require $file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- path built from WP_SAM_DIR and a WP_SAM\\ class name.
 		}
 	}
 );
@@ -407,7 +407,7 @@ spl_autoload_register(
 // loop body never runs.
 $wp_sam_extension_files = glob( WP_SAM_DIR . 'includes/extensions/*.php' );
 foreach ( false !== $wp_sam_extension_files ? $wp_sam_extension_files : array() as $wp_sam_extension_file ) {
-	require $wp_sam_extension_file;
+	require $wp_sam_extension_file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- glob() of this plugin's own includes/extensions/ directory.
 }
 unset( $wp_sam_extension_files, $wp_sam_extension_file );
 

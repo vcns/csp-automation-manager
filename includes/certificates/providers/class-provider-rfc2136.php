@@ -233,7 +233,7 @@ class Provider_Rfc2136 extends Dns_Provider {
 			}
 			$length   = unpack( 'n', $length_raw )[1];
 			$response = '';
-			while ( strlen( $response ) < $length && ! feof( $socket ) ) {
+			while ( strlen( $response ) < $length && ! feof( $socket ) ) { // phpcs:ignore Squiz.PHP.DisallowSizeFunctionsInLoops.Found -- $response grows each iteration.
 				$chunk = (string) fread( $socket, $length - strlen( $response ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- raw TCP socket, not a file.
 				if ( '' === $chunk ) {
 					break;

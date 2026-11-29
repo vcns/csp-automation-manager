@@ -3,13 +3,22 @@
         'name' => 'vcns/security-automation-manager',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '91ab3bce878d3f0455ebd93f367cae8aee7c1dbc',
+        'reference' => '8f32f97b02b16654f8edc555ca975c0b1e47f7dc',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
         'dev' => true,
     ),
     'versions' => array(
+        'automattic/vipwpcs' => array(
+            'pretty_version' => '3.1.0',
+            'version' => '3.1.0.0',
+            'reference' => '9c47cd036754e0e5f354a9914568f052043c3f30',
+            'type' => 'phpcodesniffer-standard',
+            'install_path' => __DIR__ . '/../automattic/vipwpcs',
+            'aliases' => array(),
+            'dev_requirement' => true,
+        ),
         'dealerdirect/phpcodesniffer-composer-installer' => array(
             'pretty_version' => 'v1.2.1',
             'version' => '1.2.1.0',
@@ -292,7 +301,7 @@
         'vcns/security-automation-manager' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => '91ab3bce878d3f0455ebd93f367cae8aee7c1dbc',
+            'reference' => '8f32f97b02b16654f8edc555ca975c0b1e47f7dc',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

@@ -211,8 +211,11 @@ class Internal_Script_Integrity_Builder extends Request_Surface {
 	 * actually changes (a plugin/theme update, a manual edit, anything).
 	 */
 	private function get_or_compute_hash( string $resource_type, string $path, string $url, string $surface, string $handle ): ?string {
-		$mtime = @filemtime( $path );
-		$size  = @filesize( $path );
+		if ( ! is_file( $path ) || ! is_readable( $path ) ) {
+			return null;
+		}
+		$mtime = filemtime( $path );
+		$size  = filesize( $path );
 		if ( false === $mtime || false === $size ) {
 			return null;
 		}
@@ -242,7 +245,7 @@ class Internal_Script_Integrity_Builder extends Request_Surface {
 			return (string) $row['hash'];
 		}
 
-		$content = @file_get_contents( $path );
+		$content = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_file_get_contents,WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown -- local enqueued asset under ABSPATH, checked readable above.
 		if ( false === $content ) {
 			return null;
 		}

@@ -19,7 +19,7 @@ global $wpdb;
 // class is ever instantiated during an uninstall run.
 $wp_sam_extension_files = glob( __DIR__ . '/includes/extensions/*.php' );
 foreach ( false !== $wp_sam_extension_files ? $wp_sam_extension_files : array() as $wp_sam_extension_file ) {
-	require $wp_sam_extension_file;
+	require $wp_sam_extension_file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- glob() of this plugin's own includes/extensions/ directory.
 }
 unset( $wp_sam_extension_files, $wp_sam_extension_file );
 

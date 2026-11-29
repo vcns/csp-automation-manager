@@ -1396,9 +1396,9 @@ class Admin_UI {
 			$this->redirect_to_recovery_import( 'failed', __( 'No file was uploaded.', 'vcns-security-automation-manager' ) );
 		}
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_file_get_contents,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- a temp upload path, not a plugin-tree file; WP_Filesystem is unavailable this early and unnecessary for a one-shot read of PHP's own upload temp file.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_file_get_contents,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown -- a temp upload path, not a plugin-tree file; WP_Filesystem is unavailable this early and unnecessary for a one-shot read of PHP's own upload temp file.
 		$contents = file_get_contents( $_FILES['wp_sam_import_file']['tmp_name'] );
-		$decoded  = null !== $contents ? json_decode( $contents, true ) : null;
+		$decoded  = false !== $contents ? json_decode( $contents, true ) : null;
 
 		$portability = new Config_Portability( $this->plugin->audit );
 		$validation  = $portability->validate( $decoded );
@@ -2809,9 +2809,9 @@ class Admin_UI {
 			}
 
 			// Only the selected provider's credential fields are read; an empty
-			// submitted value keeps the stored secret (a non-empty one replaces
-			// it), so redisplayed forms never round-trip plaintext. Fields the
-			// provider marks 'secret' => false (plain values such as an
+			// submitted value keeps the stored secret and a non-empty one replaces
+			// it, so redisplayed forms never round-trip plaintext. Fields the
+			// provider marks as not secret (plain values such as an
 			// account/zone name or endpoint host, never an API key or token)
 			// get real sanitization; fields without that flag default to
 			// secret and are only unslashed, never run through
@@ -3519,6 +3519,7 @@ class Admin_UI {
 			wp_send_json_error( array( 'message' => __( 'Invalid source ID.', 'vcns-security-automation-manager' ) ) );
 		}
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- every caller (ajax_*_source) runs check_ajax_referer() and current_user_can() first.
 		$reason = sanitize_text_field( wp_unslash( $_POST['reason'] ?? '' ) );
 		if ( '' === trim( $reason ) ) {
 			wp_send_json_error( array( 'message' => __( 'A decision reason is required.', 'vcns-security-automation-manager' ) ) );

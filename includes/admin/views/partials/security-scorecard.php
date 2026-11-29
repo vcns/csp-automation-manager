@@ -52,7 +52,7 @@ $wp_sam_needs_attention   = (int) $wp_sam_scorecard_counts['needs_attention'];
 			printf(
 				/* translators: %d: number of items needing review */
 				esc_html__( '%d items need your attention. Open the Action Centre.', 'vcns-security-automation-manager' ),
-				$wp_sam_needs_attention
+				(int) $wp_sam_needs_attention
 			);
 			?>
 		</span>

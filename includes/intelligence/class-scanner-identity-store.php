@@ -416,7 +416,7 @@ final class Scanner_Identity_Store {
 					$changes[ $new_state ][] = $last_id;
 				}
 			}
-		} while ( count( $rows ) === self::RELABEL_BATCH );
+		} while ( count( $rows ) === self::RELABEL_BATCH ); // phpcs:ignore Squiz.PHP.DisallowSizeFunctionsInLoops.Found -- $rows is refetched each batch.
 
 		$changed = 0;
 		foreach ( $changes as $new_state => $ids ) {
