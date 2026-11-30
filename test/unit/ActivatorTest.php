@@ -124,10 +124,59 @@ class ActivatorTest extends TestCase {
 
 	public function test_the_admin_csp_hold_never_runs_again_after_it_has_run(): void {
 		update_option( 'wp_sam_admin_csp_held_v47', true );
+		update_option( 'wp_sam_admin_csp_held_v49', true );
 
 		Activator::activate();
 
 		$this->assertSame( array(), $this->admin_hold_updates() );
+	}
+
+	public function test_a_first_install_upgrade_gets_one_hold_and_one_notice(): void {
+		// Neither flag set: the v47 hold runs, so the 2.16.0 hold only
+		// records its flag -- one update, one notice.
+		$GLOBALS['_wpdb_update_result'] = 1;
+
+		Activator::activate();
+
+		$this->assertCount( 1, $this->admin_hold_updates() );
+		$this->assertTrue( get_option( 'wp_sam_admin_csp_held_v49' ) );
+		$events = array_column( (array) get_option( 'wp_sam_admin_notices', array() ), 'event' );
+		$this->assertContains( 'admin_csp_held_report_only', $events );
+		$this->assertNotContains( 'admin_csp_held_for_editing', $events );
+	}
+
+	public function test_an_admin_profile_promoted_after_the_v47_hold_is_held_again_once(): void {
+		// A site that re-promoted Admin after the v47 hold: on WordPress
+		// 7.1+ core's header replaced that policy, so it was never in effect.
+		update_option( 'wp_sam_admin_csp_held_v47', true );
+		$GLOBALS['_wpdb_update_result'] = 1;
+
+		Activator::activate();
+
+		$held = $this->admin_hold_updates();
+		$this->assertCount( 1, $held );
+		$this->assertSame( 'report-only', $held[0]['data']['mode'] );
+		$this->assertTrue( get_option( 'wp_sam_admin_csp_held_v49' ) );
+		$notices = array_values(
+			array_filter(
+				(array) get_option( 'wp_sam_admin_notices', array() ),
+				static fn ( array $n ): bool => 'admin_csp_held_for_editing' === ( $n['event'] ?? '' )
+			)
+		);
+		$this->assertCount( 1, $notices );
+	}
+
+	public function test_no_notice_when_admin_was_not_enforcing(): void {
+		update_option( 'wp_sam_admin_csp_held_v47', true );
+		$GLOBALS['_wpdb_update_result'] = 0;
+
+		Activator::activate();
+
+		$this->assertTrue( get_option( 'wp_sam_admin_csp_held_v49' ) );
+		$this->assertNotContains(
+			'admin_csp_held_for_editing',
+			array_column( (array) get_option( 'wp_sam_admin_notices', array() ), 'event' )
+		);
 	}
 
 	/** @return array<int, array<string, mixed>> */

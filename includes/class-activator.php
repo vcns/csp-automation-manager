@@ -46,7 +46,7 @@ class Activator {
 		self::migrate_loosen_media_src_default();
 		self::migrate_consolidate_bypass_flags_into_json();
 		self::migrate_default_reporting_transport_to_both();
-		self::migrate_hold_admin_csp_at_report_only();
+		self::migrate_hold_admin_csp_for_editing( self::migrate_hold_admin_csp_at_report_only() );
 		self::migrate_repair_zeroed_retention();
 
 		// Generic, empty-by-default extension point: an extension (see
@@ -199,10 +199,12 @@ class Activator {
 	 * report-only, once, so its real reports can be reviewed before an
 	 * administrator promotes it again. Flag-guarded, so a deliberate
 	 * re-promotion afterwards is never undone.
+	 *
+	 * @return bool True when the hold ran on this activation.
 	 */
-	private static function migrate_hold_admin_csp_at_report_only(): void {
+	private static function migrate_hold_admin_csp_at_report_only(): bool {
 		if ( get_option( 'wp_sam_admin_csp_held_v47', false ) ) {
-			return;
+			return false;
 		}
 		update_option( 'wp_sam_admin_csp_held_v47', true );
 
@@ -228,6 +230,66 @@ class Activator {
 				'policy_change',
 				'admin_csp_held_report_only',
 				'The admin surface\'s Content Security Policy was switched from Enforce to Report-only. Earlier versions never actually sent the admin policy, so it has never been tested on your dashboard. Review its reports under Observe → CSP Violations, then promote it again from Control → CSP Profiles once they are clean.',
+				'warning'
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * 2.16.0: an enforced admin policy stops WordPress's editing screens
+	 * working. Tested on WordPress 6.4, 7.1 and 7.2 (tools/docker-matrix):
+	 * - the block editor's editing canvas is an iframe loaded from a blob:
+	 *   URL, which the admin policy's frame-src blocks, so it stays blank
+	 *   (7.1, 7.2);
+	 * - on 6.4 the editor itself evaluates strings while loading, so it
+	 *   doesn't load at all;
+	 * - the Media Library grid view and the media window build their views
+	 *   with wp.template(), which needs 'unsafe-eval'.
+	 * On WordPress 7.1+ nobody noticed, because core's own frame-ancestors
+	 * header replaced SAM's admin header; Policy_Builder::
+	 * reassert_policy_header() stops that in this release. So hold an
+	 * admin profile that was promoted after the v47 hold at report-only,
+	 * once, rather than blank every editor's screen on update. On 7.1+ the
+	 * policy wasn't in effect anyway. Flag-guarded like v47: a deliberate
+	 * re-promotion afterwards is never undone.
+	 *
+	 * @param bool $held_this_run The v47 hold already ran on this activation,
+	 *                            so there is nothing left to hold or announce.
+	 */
+	private static function migrate_hold_admin_csp_for_editing( bool $held_this_run ): void {
+		if ( get_option( 'wp_sam_admin_csp_held_v49', false ) ) {
+			return;
+		}
+		update_option( 'wp_sam_admin_csp_held_v49', true );
+
+		if ( $held_this_run ) {
+			return;
+		}
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$held = $wpdb->update(
+			$wpdb->prefix . 'csp_policy_profiles',
+			array(
+				'mode'       => 'report-only',
+				'updated_at' => current_time( 'mysql', true ),
+			),
+			array(
+				'surface' => 'admin',
+				'mode'    => 'enforce',
+			),
+			array( '%s', '%s' ),
+			array( '%s', '%s' )
+		);
+
+		if ( ! empty( $held ) ) {
+			( new Audit_Log() )->log(
+				'policy_change',
+				'admin_csp_held_for_editing',
+				'The admin surface\'s Content Security Policy was switched from Enforce to Report-only. An enforced admin policy stops WordPress\'s editing screens working: the block editor\'s editing area stays blank (on older versions, such as WordPress 6.4, the editor doesn\'t load at all), and the Media Library grid view and the media window don\'t open. On WordPress 7.1 and later this didn\'t show, because WordPress\'s own header was replacing the admin policy; this version stops that. Keep Admin in report-only on any site where people edit content. Promote it again from Control → CSP Profiles only if nobody uses those screens.',
 				'warning'
 			);
 		}
