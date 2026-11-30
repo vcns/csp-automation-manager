@@ -55,9 +55,14 @@ on:
       - 'LICENSE'
       - 'readme.txt'
       - 'tools/lint-php.php'
+      - 'tools/docker-matrix/**'
       - 'uninstall.php'
       - 'security-automation-manager.php'
   workflow_dispatch:
+  # Weekly: only the compatibility-matrix job runs on the schedule, against
+  # whatever WordPress release and trunk are newest that day.
+  schedule:
+    - cron: '17 5 * * 1'
 
 permissions:
   contents: read
@@ -65,6 +70,7 @@ permissions:
 jobs:
   clean-install-wordpress-org:
     name: Clean install (WordPress.org channel)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -144,6 +150,7 @@ jobs:
 
   clean-install-github-channel:
     name: Clean install (GitHub channel)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -249,6 +256,7 @@ jobs:
 
   upgrade-and-preservation:
     name: Upgrade lifecycle and data preservation
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -439,6 +447,7 @@ jobs:
 
   manifest-rejection-end-to-end:
     name: Manifest rejection (real update pipeline)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -559,6 +568,7 @@ jobs:
 
   rollback-and-recovery:
     name: Rollback and recovery (Rollback_Guard)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -725,3 +735,73 @@ jobs:
         run: |
           docker rm -f sam-wp sam-cli 2>/dev/null || true
           docker volume rm sam-wp-data 2>/dev/null || true
+
+  compat-matrix:
+    name: Compatibility matrix (WordPress ${{ matrix.wp }}, PHP ${{ matrix.php }})
+    # tools/docker-matrix against the newest WordPress release and trunk, on
+    # the oldest and newest PHP SAM supports: checks a-g in its README
+    # (activation, debug.log, every SAM admin page in a real browser, the
+    # menu, media and the editor under the admin CSP, Traffic Guard during
+    # uploads, uninstall). Runs on every release branch, weekly, by hand,
+    # and on any PR labelled run-compat-matrix. Each leg takes about 20
+    # minutes, which is why it isn't on every PR.
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+        (startsWith(github.head_ref, 'release/') ||
+         contains(github.event.pull_request.labels.*.name, 'run-compat-matrix')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        wp: [latest, nightly]
+        php: ['8.1', '8.6']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+
+      - name: Install Playwright Chromium
+        working-directory: tools/docker-matrix
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run the matrix leg
+        run: bash tools/docker-matrix/run.sh "${{ matrix.wp }}" "${{ matrix.php }}"
+
+      - name: Summarise
+        if: always()
+        run: |
+          bash tools/docker-matrix/summarize.sh >> "$GITHUB_STEP_SUMMARY"
+          cat tools/docker-matrix/results/*/env.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: compat-matrix-${{ matrix.wp }}-php${{ matrix.php }}
+          path: tools/docker-matrix/results/
+          retention-days: 14
+
+      - name: Gate on the checks that must pass
+        # e2, e3, e-editor and e-grid measure an enforced admin CSP, which
+        # breaks WordPress's editing screens by design (see the Security
+        # Health "Admin editing screens" row). They are reported in the
+        # summary and artifact, not gated.
+        run: |
+          f="$(ls tools/docker-matrix/results/*/checks.tsv)"
+          failed="$(awk -F'\t' '$2 == "fail" && $1 !~ /^(e2|e3|e-editor|e-grid)$/ { print $1 }' "$f" | tr '\n' ' ')"
+          for id in a b c d e1 f g; do
+            grep -q "^${id}"$'\t' "$f" || failed="${failed} ${id}(missing)"
+          done
+          if [ -n "${failed// /}" ]; then
+            echo "::error::Compatibility checks failed: ${failed}"
+            exit 1
+          fi

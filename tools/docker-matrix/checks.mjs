@@ -478,7 +478,14 @@ async function editorUploadOnce(page, file) {
 		uploadErrors = await page.evaluate(() => window.__samOneErrors || []);
 		// The media window as a user opens it: Set featured image.
 		await page.keyboard.press('Escape').catch(() => {});
-		const toggle = page.locator('.editor-post-featured-image__toggle, button:has-text("Set featured image")').first();
+		// By its text: the element and its class differ between versions,
+		// and on some the Featured image panel starts closed.
+		let toggle = page.getByText('Set featured image', { exact: true }).first();
+		if ((await toggle.count()) === 0) {
+			await page.getByRole('button', { name: 'Featured image', exact: true }).first().click({ timeout: 5000 }).catch(() => {});
+			await page.waitForTimeout(500);
+			toggle = page.getByText('Set featured image', { exact: true }).first();
+		}
 		if ((await toggle.count()) === 0) {
 			modal = 'not tried: no Set featured image button';
 		} else {

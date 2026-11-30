@@ -2,6 +2,8 @@
 # Runs SAM's compatibility checks against one WordPress x PHP environment.
 #
 #   tools/docker-matrix/run.sh <wp> <php>      e.g. run.sh 7.2 8.6
+#   tools/docker-matrix/run.sh latest 8.1      the newest WordPress release
+#   tools/docker-matrix/run.sh nightly 8.6     WordPress trunk
 #
 # Brings the environment up, installs WordPress with an admin and an editor,
 # activates SAM, runs checks a-g (see README.md), saves everything to
@@ -28,6 +30,9 @@ case "$SLUG" in
 7.2-8.3) BASE="wordpress:beta-php8.3-apache" CORE="" ;;
 7.2-8.5) BASE="wordpress:beta-php8.5-apache" CORE="" ;;
 7.2-8.6) BASE="wordpress:beta-php8.6-apache" CORE="" ;;
+# Whatever WordPress is newest when this runs (the CI job's targets).
+latest-8.[1-9]) BASE="php:${PHP}-apache" CORE="latest" PORT="880${PHP#8.}" ;;
+nightly-8.[1-9]) BASE="php:${PHP}-apache" CORE="nightly" PORT="890${PHP#8.}" ;;
 *)
 	echo "No environment defined for WordPress $WP with PHP $PHP" >&2
 	exit 2
@@ -36,7 +41,7 @@ esac
 export BASE_IMAGE="$REGISTRY/$BASE"
 export WP_VERSION="${CORE:-$WP}"
 export PHP_VERSION="$PHP"
-export HTTP_PORT="8${WP//./}${PHP#8.}"
+export HTTP_PORT="${PORT:-8${WP//./}${PHP#8.}}"
 # Docker Desktop on Windows needs a Windows path for the bind mount.
 PLUGIN_DIR="$(cd "$ROOT" && (pwd -W 2>/dev/null || pwd))"
 export PLUGIN_DIR
