@@ -46,8 +46,8 @@ final class Security_Health {
 	 * (time-bound exceptions) makes possible for the first time. v3 adds
 	 * delivered_policy_row(): the policy visitors actually receive, which
 	 * a page cache or CDN can hold back for days after a change. v4 adds
-	 * admin_media_row(): which WordPress media screens can't load while the
-	 * admin surface is enforced, and what SAM does to keep uploads working.
+	 * admin_editing_row(): which WordPress editing screens stop working while
+	 * the admin surface is enforced.
 	 */
 	public const MODEL_VERSION = 4;
 
@@ -60,7 +60,7 @@ final class Security_Health {
 		return array(
 			'enforcement'           => $this->enforcement_row(),
 			'delivered_policy'      => $this->delivered_policy_row(),
-			'admin_media'           => $this->admin_media_row(),
+			'admin_editing'         => $this->admin_editing_row(),
 			'drift'                 => $this->drift_row(),
 			'certificates'          => $this->certificates_row(),
 			'dependencies'          => $this->dependencies_row(),
@@ -194,30 +194,37 @@ final class Security_Health {
 	}
 
 	/**
-	 * WordPress builds the Media Library's grid view and the media window
-	 * (wp.media) from underscore.js templates, which compile through
-	 * new Function() and so need 'unsafe-eval'. SAM never allows that, so an
-	 * enforced admin policy stops both from loading on every WordPress
-	 * version. Client_Side_Media_Guard keeps uploads working; this row is
-	 * where an administrator looking at a broken grid finds out why.
+	 * What an enforced admin policy does to WordPress's editing screens,
+	 * tested on WordPress 6.4, 7.1 and 7.2 (tools/docker-matrix):
+	 * - the block editor's editing canvas is an iframe loaded from a blob:
+	 *   URL, which the admin frame-src blocks, so it stays blank (7.1, 7.2);
+	 *   on 6.4 the editor evaluates strings while loading and doesn't load;
+	 * - the Media Library grid view and the media window build their views
+	 *   with wp.template() (underscore's _.template, i.e. new Function), so
+	 *   they need 'unsafe-eval';
+	 * - the Media Library list view works, and on 7.2 so does Media → Add New
+	 *   Media File, because Client_Side_Media_Guard sends its uploads to the
+	 *   server (on 7.1 that page's own inline scripts are blocked).
+	 * This row is where an administrator looking at a blank editor finds
+	 * out why.
 	 */
-	private function admin_media_row(): array {
-		$label = __( 'Admin media screens', 'vcns-security-automation-manager' );
+	private function admin_editing_row(): array {
+		$label = __( 'Admin editing screens', 'vcns-security-automation-manager' );
 
 		if ( ! ( new Client_Side_Media_Guard() )->admin_enforced() ) {
 			return array(
 				'label'  => $label,
 				'value'  => __( "Not affected: the Admin surface isn't enforced", 'vcns-security-automation-manager' ),
 				'status' => 'info',
-				'detail' => __( "Enforcing the Admin surface stops the Media Library's grid view and the media window from loading, because WordPress builds them with code that needs 'unsafe-eval', which SAM never allows. Read the note under Control → CSP Profiles before enforcing Admin.", 'vcns-security-automation-manager' ),
+				'detail' => __( "Enforcing the Admin surface stops WordPress's editing screens working: the block editor's editing area stays blank, and the Media Library grid view and the media window don't open. Read the note under Control → CSP Profiles before enforcing Admin.", 'vcns-security-automation-manager' ),
 			);
 		}
 
 		return array(
 			'label'  => $label,
-			'value'  => __( "The Media Library grid view and the media window can't load while Admin is enforced", 'vcns-security-automation-manager' ),
+			'value'  => __( "The block editor, the Media Library grid view and the media window don't work while Admin is enforced", 'vcns-security-automation-manager' ),
 			'status' => 'warning',
-			'detail' => __( "WordPress builds the Media Library's grid view and the media window (opened by buttons such as Add Media and Set featured image) with code that needs 'unsafe-eval', which SAM never allows, so neither loads while the Admin surface is enforced. Uploads still work from Media → Add New Media File: on WordPress 7.1 and later SAM turns off WordPress's in-browser image processing while Admin is enforced, because that needs 'unsafe-eval' too and fails with no fallback, so files are processed on the server instead. No Bypass Best Practices toggle restores these screens. To use them, switch Admin back to report-only under Control → CSP Profiles.", 'vcns-security-automation-manager' ),
+			'detail' => __( "The block editor's editing area is loaded from a blob: address, which the Admin policy blocks, so it stays blank. On older WordPress versions, such as 6.4, the editor needs 'unsafe-eval' and doesn't load at all. The Media Library grid view and the media window need 'unsafe-eval' too. SAM never allows 'unsafe-eval', and no Bypass Best Practices toggle restores these screens. The Media Library's list view keeps working. On WordPress 7.2, uploads from Media → Add New Media File work too, because SAM turns off WordPress's in-browser image processing while Admin is enforced. Keep Admin in report-only on any site where people edit content: switch it back under Control → CSP Profiles.", 'vcns-security-automation-manager' ),
 		);
 	}
 

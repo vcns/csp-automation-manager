@@ -3,8 +3,9 @@
  * Turns off WordPress's in-browser media processing while the admin CSP is
  * enforced.
  *
- * Since WordPress 7.1, the block editor and Media → Add New Media File
- * resize and convert images in the browser before uploading them. That
+ * WordPress resizes and converts images in the browser before uploading
+ * them: in the block editor since 7.1, and since 7.2 also at Media → Add
+ * New Media File and in the Media Library. That
  * pipeline runs in a blob: worker, fetches blob: URLs, compiles
  * WebAssembly and evaluates generated code, so it needs `worker-src blob:`,
  * `connect-src blob:`, `'wasm-unsafe-eval'` and `'unsafe-eval'` -- found by
