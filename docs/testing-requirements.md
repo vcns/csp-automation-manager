@@ -43,9 +43,9 @@ material gaps remain. "Missing" means no automated coverage exists.
 | External verification result processing | Missing | External verification service (#182) isn't implemented yet |
 | Audit-log creation | Covered | Audit-log write paths are exercised indirectly through the test classes that trigger them (policy changes, entitlement changes); no dedicated `AuditLogTest.php` asserting on entry shape/completeness across all trigger points |
 | Permission boundaries | Partial | Individual REST tests assert on their own `permission_callback`; no single test enumerates every registered route and asserts none is missing a capability check |
-| Uninstall and data-retention behaviour | Missing | `uninstall.php` exists and lists options/tables to remove, but no automated test runs uninstall and asserts the database is clean afterward |
+| Uninstall and data-retention behaviour | Partial | `tools/docker-matrix` check g runs `wp plugin uninstall` on real WordPress and asserts no `wp_sam_*`/`wp_csp_*` tables, options or transients remain (by hand, and in `release-verification.yml`'s `compat-matrix` job). A unit test keeps `uninstall.php`'s table list in step with `Activator::get_table_suffixes()`. Data-retention purging is still unit-tested only |
 
-**Net:** of 23 categories, 6 are fully covered, 6 are partial, 11 are missing.
+**Net:** of 23 categories, 6 are fully covered, 7 are partial, 10 are missing.
 The single biggest structural gap -- nothing in CI ran against a real
 WordPress instance -- is now partially closed: `release-verification.yml`
 covers clean install, upgrade, and data-preservation scenarios against a real
@@ -59,8 +59,7 @@ can reasonably express. See "Next steps" below.
 
 ### Declared support
 
-- `readme.txt` / plugin header: `Requires at least: 6.4`, `Tested up to: 7.0`,
-  `Requires PHP: 8.1`.
+- `readme.txt`: `Requires at least: 6.4`, `Tested up to: 7.2`, `Requires PHP: 8.1`.
 
 ### Actually tested in CI
 
@@ -74,10 +73,38 @@ core (`wordpress:6.7-php8.1-apache`) via Docker, currently pinned to a single
 WordPress version rather than the WordPress axis below -- WordPress
 version-matrix coverage for that workflow remains open, see "Next steps".
 
-**"Tested up to: 7.0" in `readme.txt` is still not directly verified** --
-`release-verification.yml` currently runs against WordPress 6.7 (matching
-`dast.yml`'s existing container), not 7.0. Confirming 7.0 compatibility
-remains open work.
+### Runtime matrix (`tools/docker-matrix`)
+
+`tools/docker-matrix` runs SAM on real WordPress in Docker, with a real
+browser. Its README describes checks a to g: activation and schema version,
+`debug.log`, every SAM admin page, the admin menu, media and the editor under
+the admin CSP, Traffic Guard during uploads, and uninstall. "Tested up to:
+7.2" rests on the run of 2026-11-28 (integration of development with #496,
+#497, #498, #500 and #501):
+
+| WordPress | PHP | a | b | c | d | e1 | e2 / e3 | e-editor | e-grid | f | g |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 6.4.3 | 8.1, 8.3 | pass | pass | pass | pass | pass¹ | fail² | fail² | fail² | pass | pass |
+| 7.1.5 | 8.1, 8.4 | pass | pass | pass | pass | pass | fail² | fail² | fail² | pass | pass |
+| 7.2-RC3 | 8.1, 8.3, 8.5, 8.6 | pass | pass | pass | pass | pass¹ | pass | fail² | fail² | pass | pass |
+
+¹ Check e was rerun on its own for these six environments on 2026-11-30, after
+the harness's "Set featured image" selector was fixed. The full run had
+passed every other part of e1 but never opened the media window there.
+
+² An enforced admin CSP breaks WordPress's editing screens on every version.
+On 7.1 and 7.2 the block editor's canvas is a `blob:` iframe that `frame-src`
+blocks, and the media window doesn't open from a real click. On 6.4 the
+editor needs `'unsafe-eval'` and doesn't load, so the media window can't be
+reached. The Media Library grid needs `'unsafe-eval'` on every version. Add New Media File
+uploads work under enforce only on 7.2. Settings → Security Health reports
+this as "Admin editing screens".
+
+`release-verification.yml`'s `compat-matrix` job runs the harness against
+the newest WordPress release and trunk (`latest`, `nightly`) on PHP 8.1 and
+8.6. It runs on every `release/*` PR, weekly, by hand, and on any PR labelled
+`run-compat-matrix`. It gates on a, b, c, d, e1, f and g; the
+admin-enforce rows are reported, not gated.
 
 ### Target matrix
 
@@ -87,16 +114,16 @@ covered for the stub-based unit suite; the WordPress axis for
 
 | | PHP 8.1 | PHP 8.2 | PHP 8.3 | PHP 8.4 | PHP 8.5 | PHP 8.6 |
 |---|---|---|---|---|---|---|
-| WordPress 6.4 (`Requires at least`) | Unit: yes / WP: no | Unit: yes / WP: no | Unit: yes / WP: no | Unit: yes / WP: no | Unit: yes / WP: no | Unit: yes / WP: no |
-| WordPress latest stable (7.1) | Unit: yes / WP: no | Unit: yes / WP: no | Unit: yes / WP: no | Unit: yes / WP: no | Unit: yes / WP: no | Unit: yes / WP: no |
-| WordPress trunk/nightly (7.2) | Not run | Not run | Not run | Not run | Not run | Not run |
+| WordPress 6.4 (`Requires at least`) | Unit: yes / Runtime: by hand | Unit: yes | Unit: yes / Runtime: by hand | Unit: yes | Unit: yes | Unit: yes |
+| WordPress latest release | Unit: yes / Runtime: CI | Unit: yes | Unit: yes | Unit: yes / Runtime: by hand (7.1) | Unit: yes | Unit: yes / Runtime: CI |
+| WordPress trunk/nightly | Unit: n/a / Runtime: CI | Not run | Runtime: by hand (7.2-RC3) | Not run | Runtime: by hand (7.2-RC3) | Runtime: CI and by hand (7.2-RC3) |
 
 "Unit" = the stub-based `test/unit/` suite (PHP-version-sensitive, WordPress-
-version-insensitive since it never loads WordPress core). "WP" =
-`release-verification.yml`'s real-WordPress jobs (currently pinned to 6.7 on
-PHP 8.1 only). Extending "WP" across this matrix is future work; each
-combination roughly triples that workflow's already-substantial runtime, so
-it should land as a scheduled/nightly job rather than on every PR once added.
+version-insensitive since it never loads WordPress core). "Runtime" =
+`tools/docker-matrix`: "CI" is `release-verification.yml`'s `compat-matrix`
+job, "by hand" is a run of the harness recorded above.
+`release-verification.yml`'s install/upgrade jobs stay pinned to WordPress
+6.7 on PHP 8.1.
 
 ## Next steps
 
@@ -118,10 +145,10 @@ it should land as a scheduled/nightly job rather than on every PR once added.
 4. Add an uninstall test: activate, seed representative data in every table
    and option this plugin creates, run `uninstall.php`, assert the database
    and options table are clean.
-5. Extend `release-verification.yml`'s WordPress axis to cover more than one
-   WordPress version (currently pinned to 6.7) -- see the "Target matrix"
-   note on running this as scheduled/nightly rather than per-PR once it
-   covers more than one WordPress version, given the runtime cost.
+5. ~~Extend the WordPress axis~~ -- partly done: the `compat-matrix` job
+   runs `tools/docker-matrix` against the newest release and trunk weekly
+   and on release branches. The install/upgrade jobs are still pinned to
+   WordPress 6.7.
 6. Add rollback testing once #160 lands (prioritised immediately after this
    in the consolidation sequence -- see `docs/consolidation-ledger.md`).
 7. Once WP-CLI support (#184), configuration import (#185), and entitlement
