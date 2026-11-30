@@ -54,7 +54,7 @@ The plugin creates custom tables on activation. All table names are prefixed wit
 | v46 | no new table -- bumped purely to re-run `Activator::activate()`'s new generic `wp_sam_extension_migrations` hook on every already-upgraded site. `includes/extensions/fully-automatic-mode.php` listens on it to remove any of the 8 direct-Stripe option values (secret/price/webhook) a previous private/commercial build may have stored, now that it no longer has a direct-Stripe checkout path (`docs/threat-model.md` "Stripe secret storage" finding; `docs/sam-portal-requirements-spec.md` §21.2). That cleanup deliberately lives in the extension, not in `Activator` itself, since a core migration referencing those exact option-name strings would defeat `.github/scripts/verify-wporg-package.sh`'s forbidden-string scan. Only ever mattered on a private/commercial build; neither public release channel has shipped a working checkout path. |
 | v47 | no new table -- bumped to run `Activator::migrate_hold_admin_csp_at_report_only()` once on every already-upgraded site. `Policy_Builder` now sends the admin surface's policy (it hooks `admin_init`; WordPress never fires `send_headers` on wp-admin pages, so no admin policy was ever sent before). Any `csp_policy_profiles` row with `surface = 'admin'` and `mode = 'enforce'` is set back to `report-only` so a never-tested admin policy isn't suddenly enforced on the dashboard; guarded by the `wp_sam_admin_csp_held_v47` option so a later re-promotion is never undone. Also adds the per-surface `wp_sam_csp_delivery_{surface}` options (`Csp_Delivery_Log`: first/last time a policy was sent, last hash trim), which `Recommendation_Rule_Csp_Enforce_Ready` now requires before recommending enforce. |
 | v48 | adds `pinned_url`, `integrity_checked_at`, `integrity_attempted_at`, `integrity_check_error`, `drift_detected_at`, and `drift_observed_sri` to `sam_dependency_inventory` for the daily pinned-hash drift check (`Security\Pinned_Dependency_Checker`). Each `immutable_pinned` row's file is re-fetched from `pinned_url` (the exact URL its hash was taken from; `last_seen_url` for rows pinned earlier) and re-hashed with `expected_sri`'s own algorithm. A changed file records `drift_detected_at`/`drift_observed_sri` for the administrator to re-approve or reclassify under Decide → Dependency Classification; a fetch failure only records `integrity_check_error`, never drift. Nothing is approved automatically. Existing rows need no data migration: the new columns start `NULL`. |
-| v49 | adds `sam_network_rule_hits`: a count of the requests each ASN/country network rule blocked, per UTC day, rule and address, with the latest surface and path. Before this, `Traffic_Guard` answered a match with a 403 and kept no record. Deleted after the data-retention window like request events. See `Intelligence\Network_Rule_Hit_Store`. |
+| v49 | adds `sam_network_rule_hits`: a count of the requests each ASN/country network rule blocked, per UTC day, rule and address, with the latest surface and path. Before this, `Traffic_Guard` answered a match with a 403 and kept no record. Deleted after the data-retention window like request events. See `Intelligence\Network_Rule_Hit_Store`. Also runs `Activator::migrate_hold_admin_csp_for_editing()` once: an `admin` row in `enforce` is set back to `report-only`, because an enforced admin policy blanks the block editor's canvas (a `blob:` iframe that `frame-src` blocks) and stops the Media Library grid and media window (`'unsafe-eval'`). On WordPress 7.1+ that policy was never in effect until `Policy_Builder::reassert_policy_header()`. It is guarded by `wp_sam_admin_csp_held_v49`, and skipped when the v47 hold ran in the same activation. |
 
 ## Table list
 
@@ -98,8 +98,8 @@ Key columns:
 - `surface`
 - `directive` - the CSP directive this source applies to (e.g. `script-src`, `img-src`)
 - `source_uri` - full URL of the discovered source
-- `source_scheme` - scheme component (e.g. `https`)
-- `source_host` - host component as it should appear in the CSP directive value
+- `source_scheme` - scheme component (e.g. `https`), or `self` for a file on this site (see below)
+- `source_host` - host component as it should appear in the CSP directive value; for a `self` row, the file's exact path (e.g. `/gtm/gtm.js`), case preserved
 - `owner_component` - plugin or theme that introduced this source (if detectable)
 - `owner_type` - `plugin`, `theme`, `core`, or `custom`
 - `approval_state` - `pending`, `approved`, `denied`
@@ -118,7 +118,7 @@ Operational notes:
 - discovery upserts rows by `(surface, directive, source_host)` rather than inserting duplicates
 - approval state is operator-controlled only; sources are never auto-approved
 - rejected and reverted fingerprints are suppressed by the latest matching row in `sam_policy_change_decisions`
-- same-origin resources must not be stored as inventory rows
+- same-origin resources are not stored as inventory rows, except an exact file in `script-src`, `script-src-elem` or `worker-src` that the browser blocked (those defaults have no `'self'`). Such a row has `source_scheme` `self` and the path in `source_host`; `Policy_Builder` emits it as the site's current origin plus the path, never `'self'`, and `Same_Origin_Source::proposable_path()` refuses the REST prefix, the uploads directory, PHP endpoints, directories, JSONP-style queries and any `%`. Storing the path keeps the site's hostname out of configuration exports. These rows are never automation-eligible.
 - only `approved` rows are included in emitted CSP headers
 
 ### `csp_hash_inventory`
