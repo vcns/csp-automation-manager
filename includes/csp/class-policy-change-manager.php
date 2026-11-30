@@ -371,8 +371,6 @@ class Policy_Change_Manager {
 			default                     => 'denied',
 		};
 		$fingerprint = ! empty( $source['decision_fingerprint'] ) ? $source['decision_fingerprint'] : self::fingerprint( $source['surface'], $source['directive'], $source['source_host'] );
-		$risk_level  = ! empty( $source['risk_level'] ) ? $source['risk_level'] : 'low';
-		$risk_reason = ! empty( $source['risk_reason'] ) ? $source['risk_reason'] : '';
 
 		$data    = array(
 			'approval_state'       => $state,

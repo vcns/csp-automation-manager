@@ -450,7 +450,8 @@ $rollback_snapshots = Rollback_Guard::list_snapshots();
 				<td class="wp-sam-col-status">
 					<?php if ( $intelligence_detector_count > 0 ) : ?>
 						<?php
-						echo Status_Badge::render( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes internally.
+						// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Status_Badge::render() escapes every value it outputs.
+						echo Status_Badge::render(
 							Status_Badge::STATE_ACTIVE,
 							__( 'Observing', 'vcns-security-automation-manager' ),
 							sprintf(
@@ -459,14 +460,17 @@ $rollback_snapshots = Rollback_Guard::list_snapshots();
 								$intelligence_detector_count
 							)
 						);
+						// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 						?>
 					<?php else : ?>
 						<?php
-						echo Status_Badge::render( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+						// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Status_Badge::render() escapes every value it outputs.
+						echo Status_Badge::render(
 							Status_Badge::STATE_ACTIVE,
 							__( 'Observing', 'vcns-security-automation-manager' ),
 							__( 'Every request is observed and classified; no detectors are registered yet, so nothing is currently evaluated against them.', 'vcns-security-automation-manager' )
 						);
+						// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 						?>
 					<?php endif; ?>
 				</td>
@@ -1654,8 +1658,8 @@ $rollback_snapshots = Rollback_Guard::list_snapshots();
 				printf(
 					/* translators: %d: number of built-in attack detectors, computed live */
 					esc_html__( 'rate limiting and progressive response (warn, throttle, temporary block, extended block) per surface; an explicit IP, ASN, and country allow/block list; %d built-in attack detectors (SQL injection, path traversal, webshell probes, credential stuffing, and more) plus your own custom fail2ban-style regex rules; and Tor exit, ASN, Geo-IP, and well-known-file (robots.txt, security.txt, ads.txt, and more) awareness. All observe-only until you explicitly promote a surface to enforce.', 'vcns-security-automation-manager' ),
-					$builtin_detector_count
-				); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_html__() escapes the translated string; %d is an integer.
+					(int) $builtin_detector_count
+				);
 				?>
 			</li>
 		</ul>

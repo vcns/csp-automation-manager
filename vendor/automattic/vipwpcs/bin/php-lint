@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#
+# Lint the PHP files against parse errors.
+#
+# EXAMPLE TO RUN LOCALLY:
+#
+#   ./bin/php-lint
+#
+
+"$(pwd)/vendor/bin/parallel-lint" . -e php --show-deprecated --exclude vendor --exclude .git $@

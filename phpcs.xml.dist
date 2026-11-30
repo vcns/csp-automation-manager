@@ -16,7 +16,72 @@
   <exclude-pattern type="relative">^docs/*</exclude-pattern>
   <exclude-pattern type="relative">^test/*</exclude-pattern>
 
-  <rule ref="WordPress-Core"/>
+  <!--
+    WordPress-Extra = WordPress-Core (formatting) plus the security and
+    correctness sniffs: output escaping, nonce verification, input
+    sanitisation, prepared SQL. WordPress-Docs (docblock style) is not
+    enabled yet; it reports ~1,600 documentation-style findings.
+
+    WordPressVIPMinimum adds WordPress VIP's security and performance
+    checks. SAM ships on WordPress.org, not VIP hosting, so the rules that
+    only describe VIP's platform are excluded below, each with its reason.
+  -->
+  <rule ref="WordPress-Extra">
+    <!-- Hook, interface and REST callbacks have signatures fixed by the
+         caller; VariableAnalysis below still reports unused local variables. -->
+    <exclude name="Generic.CodeAnalysis.UnusedFunctionParameter"/>
+  </rule>
+
+  <rule ref="WordPressVIPMinimum">
+    <!-- VIP-only wrappers (vip_safe_wp_remote_get) and VIP's read-only
+         filesystem: neither exists on a normal WordPress install, and the
+         certificate deployer must write and chmod key/cert files. -->
+    <exclude name="WordPressVIPMinimum.Functions.RestrictedFunctions.wp_remote_get_wp_remote_get"/>
+    <exclude name="WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_put_contents"/>
+    <exclude name="WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_fwrite"/>
+    <exclude name="WordPressVIPMinimum.Functions.RestrictedFunctions.chmod_chmod"/>
+    <exclude name="WordPressVIPMinimum.Functions.RestrictedFunctions.wp_mail_wp_mail"/>
+    <!-- VIP's 3-second cap is for requests made during a page view. Every
+         flagged request here runs in cron, an admin action or a diagnostic
+         probe (ACME, DNS providers, discovery, feed refreshes), where those
+         services need longer. -->
+    <exclude name="WordPressVIPMinimum.Performance.RemoteRequestTimeout"/>
+    <!-- VIP's edge cache does not vary on cookies or User-Agent. SAM reads
+         User-Agent to record and classify requests, not to vary output. -->
+    <exclude name="WordPressVIPMinimum.Variables.RestrictedVariables"/>
+    <!-- VIP serves robots.txt itself; on WordPress.org sites the
+         well-known file editor's robots_txt filter is the feature. -->
+    <exclude name="WordPressVIPMinimum.Hooks.RestrictedHooks.robots_txt"/>
+    <!-- Superseded by WordPress.PHP.NoSilencedErrors (from WordPress-Extra),
+         which still forbids @ but allows the functions that report failure
+         only through a false return (inet_pton, dns_get_record, ...). -->
+    <exclude name="Generic.PHP.NoSilencedErrors"/>
+  </rule>
+
+  <rule ref="VariableAnalysis.CodeAnalysis.VariableAnalysis">
+    <properties>
+      <property name="allowUnusedFunctionParameters" value="true"/>
+    </properties>
+  </rule>
+
+  <!--
+    Admin views are required from inside Admin_UI::render_*() methods, so
+    their variables are method-local, never WordPress globals, and are
+    consumed by the partials they require (which static analysis cannot
+    follow). Their $_GET reads are read-only routing (tab, page, sort,
+    search) on screens already gated by current_user_can(); every
+    state-changing form posts to a handler that verifies its own nonce.
+  -->
+  <rule ref="WordPress.WP.GlobalVariablesOverride">
+    <exclude-pattern>includes/admin/views/*</exclude-pattern>
+  </rule>
+  <rule ref="VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable">
+    <exclude-pattern>includes/admin/views/*</exclude-pattern>
+  </rule>
+  <rule ref="WordPress.Security.NonceVerification.Recommended">
+    <exclude-pattern>includes/admin/views/*</exclude-pattern>
+    <exclude-pattern>includes/admin/class-table-query.php</exclude-pattern>
+  </rule>
 
   <rule ref="WordPress.DB.DirectDatabaseQuery">
     <exclude-pattern>includes/admin/*</exclude-pattern>

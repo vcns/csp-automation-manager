@@ -48,7 +48,8 @@ $intelligence_detector_count = count( Detector_Registry::keys() );
 				<td class="wp-sam-col-status">
 					<?php if ( $intelligence_detector_count > 0 ) : ?>
 						<?php
-						echo Status_Badge::render( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes internally.
+						// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Status_Badge::render() escapes every value it outputs.
+						echo Status_Badge::render(
 							Status_Badge::STATE_ACTIVE,
 							__( 'Observing', 'vcns-security-automation-manager' ),
 							sprintf(
@@ -57,14 +58,17 @@ $intelligence_detector_count = count( Detector_Registry::keys() );
 								$intelligence_detector_count
 							)
 						);
+						// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 						?>
 					<?php else : ?>
 						<?php
-						echo Status_Badge::render( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+						// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Status_Badge::render() escapes every value it outputs.
+						echo Status_Badge::render(
 							Status_Badge::STATE_ACTIVE,
 							__( 'Observing', 'vcns-security-automation-manager' ),
 							__( 'Every request is observed and classified; no detectors are registered yet, so nothing is currently evaluated against them.', 'vcns-security-automation-manager' )
 						);
+						// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 						?>
 					<?php endif; ?>
 				</td>

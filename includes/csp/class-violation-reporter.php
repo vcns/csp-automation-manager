@@ -288,7 +288,7 @@ class Violation_Reporter {
 			return array( $this->map_csp_report( $body['csp-report'] ) );
 		}
 
-		// Reporting API (array of report objects): [ { "type": "csp-violation", "body": { … } } ]
+		// Reporting API: a JSON array of report objects, each with a "type" of csp-violation and a "body".
 		if ( isset( $body[0]['type'] ) ) {
 			$out = array();
 			foreach ( $body as $item ) {
