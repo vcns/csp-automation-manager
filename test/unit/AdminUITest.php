@@ -916,6 +916,7 @@ class AdminUITest extends TestCase {
 			'hash budget -> Policy Audit'        => array( 'policy_builder', 'hash_budget_exceeded', 'admin.php?page=security-automation-manager-dashboard&tab=policy-audit' ),
 			'proposal -> For Review'             => array( 'policy_change', 'source_proposed', 'admin.php?page=security-automation-manager-dashboard&tab=sources' ),
 			'admin CSP held -> Profiles'         => array( 'policy_change', 'admin_csp_held_report_only', 'admin.php?page=security-automation-manager-dashboard&tab=profiles' ),
+			'admin CSP held for editing'         => array( 'policy_change', 'admin_csp_held_for_editing', 'admin.php?page=security-automation-manager-dashboard&tab=profiles' ),
 			'certificate -> Certificates'        => array( 'certificates', 'cert_issue_failed', 'admin.php?page=security-automation-manager-certificates&tab=renew' ),
 			'stale policy -> Security Health'    => array( 'delivered_policy', 'stale', 'admin.php?page=security-automation-manager&tab=health' ),
 			'cache clear failed -> Settings'     => array( 'page_cache', 'purge_failed', 'admin.php?page=security-automation-manager-dashboard&tab=settings' ),

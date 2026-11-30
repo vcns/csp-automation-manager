@@ -3226,7 +3226,7 @@ class Admin_UI {
 				);
 
 			case 'policy_change':
-				if ( 'admin_csp_held_report_only' === $event ) {
+				if ( in_array( $event, array( 'admin_csp_held_report_only', 'admin_csp_held_for_editing' ), true ) ) {
 					return array(
 						'url'   => $csp( 'profiles' ),
 						'label' => __( 'Open Control → CSP Profiles', 'vcns-security-automation-manager' ),
