@@ -419,6 +419,10 @@ $conflict_notices     = ! empty( $conflict_notices_raw ) ? $conflict_notices_raw
 		</tbody>
 	</table>
 	</div>
+	<p class="description">
+		<strong><?php esc_html_e( 'Before enforcing Admin:', 'vcns-security-automation-manager' ); ?></strong>
+		<?php esc_html_e( "Enforcing Admin stops WordPress's editing screens working. The block editor's editing area is loaded from a blob: address, which the Admin policy blocks, so it stays blank (on older versions, such as WordPress 6.4, the editor doesn't load at all). The Media Library grid view and the media window need 'unsafe-eval', which SAM never allows. No Bypass Best Practices toggle restores these screens. The Media Library's list view keeps working, and on WordPress 7.2 so do uploads from Media → Add New Media File. Keep Admin in report-only on any site where people edit content.", 'vcns-security-automation-manager' ); ?>
+	</p>
 
 	<?php elseif ( 'sources' === $tab ) : ?>
 	<!-- ── Sources tab ────────────────────────────────────────────────────── -->
@@ -625,8 +629,12 @@ $conflict_notices     = ! empty( $conflict_notices_raw ) ? $conflict_notices_raw
 			<td class="wp-sam-col-surface"><?php echo esc_html( $src['surface'] ); ?></td>
 			<td class="wp-sam-col-technical"><code><?php echo esc_html( $src['directive'] ); ?></code></td>
 			<td class="wp-sam-col-technical">
+				<?php if ( \WP_SAM\CSP\Same_Origin_Source::SCHEME === ( $src['source_scheme'] ?? '' ) ) : ?>
+				<code><?php echo esc_html( \WP_SAM\CSP\Same_Origin_Source::label( (string) $src['source_host'] ) ); ?></code>
+				<?php else : ?>
 				<code><?php echo esc_html( $src['source_host'] ); ?></code>
-				<?php echo Known_Source_Badge::render( (string) $src['source_host'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes internally. ?>
+					<?php echo Known_Source_Badge::render( (string) $src['source_host'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes internally. ?>
+				<?php endif; ?>
 			</td>
 			<td class="wp-sam-col-status">
 				<?php echo Risk_Badge::render( (string) ( $src['risk_level'] ?? 'low' ), (string) ( $src['risk_reason'] ?? '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes internally. ?>

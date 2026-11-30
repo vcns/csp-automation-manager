@@ -12,6 +12,7 @@ declare( strict_types=1 );
 namespace WP_SAM;
 
 use WP_SAM\Admin\Admin_UI;
+use WP_SAM\CSP\Client_Side_Media_Guard;
 use WP_SAM\CSP\Conflict_Detector;
 use WP_SAM\CSP\Delivered_Policy_Check;
 use WP_SAM\CSP\Hash_Manager;
@@ -130,6 +131,22 @@ final class Plugin {
 	 * Private so the plugin can only be booted through instance().
 	 */
 	private function __construct() {}
+
+	/**
+	 * Whether uninstall.php is running for this plugin in the current request.
+	 *
+	 * `wp plugin uninstall --deactivate` loads the plugin, deactivates it and
+	 * includes uninstall.php in one process, so callbacks registered at boot
+	 * still run afterwards -- on `shutdown` in particular. Anything that
+	 * writes there must check this first, or it recreates data uninstall.php
+	 * has just removed. (wp-admin's Delete runs uninstall.php only once the
+	 * plugin is inactive, so its hooks are never registered there.)
+	 *
+	 * @return bool
+	 */
+	public static function is_being_uninstalled(): bool {
+		return defined( 'WP_UNINSTALL_PLUGIN' ) && plugin_basename( WP_SAM_FILE ) === WP_UNINSTALL_PLUGIN;
+	}
 
 	/**
 	 * Returns the single plugin instance, creating it on first use.
@@ -299,6 +316,7 @@ final class Plugin {
 		$this->nonce_manager->register();
 		$this->policy_builder->register();
 		( new Rest_Csp_Header() )->register();
+		( new Client_Side_Media_Guard() )->register();
 		$this->x_frame_options_builder->register();
 		$this->x_content_type_options_builder->register();
 		$this->information_masking_builder->register();

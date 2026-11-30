@@ -935,6 +935,7 @@ class Admin_UI {
 						'scanError'              => __( 'Scan failed. Check error log.', 'vcns-security-automation-manager' ),
 						'reasonRequired'         => __( 'A decision reason is required.', 'vcns-security-automation-manager' ),
 						'enforceReasonPrompt'    => __( 'Reason for promoting this surface to enforce mode:', 'vcns-security-automation-manager' ),
+						'enforceAdminMediaNote'  => __( "Enforcing Admin stops WordPress's editing screens working: the block editor's editing area stays blank, and the Media Library grid view and the media window don't open. Keep Admin in report-only on any site where people edit content.", 'vcns-security-automation-manager' ),
 						'failedSwitchMode'       => __( 'Failed to switch mode.', 'vcns-security-automation-manager' ),
 						'failedSave'             => __( 'Failed to save.', 'vcns-security-automation-manager' ),
 						'failedSwitchAutomation' => __( 'Failed to switch automation mode.', 'vcns-security-automation-manager' ),
@@ -3226,7 +3227,7 @@ class Admin_UI {
 				);
 
 			case 'policy_change':
-				if ( 'admin_csp_held_report_only' === $event ) {
+				if ( in_array( $event, array( 'admin_csp_held_report_only', 'admin_csp_held_for_editing' ), true ) ) {
 					return array(
 						'url'   => $csp( 'profiles' ),
 						'label' => __( 'Open Control → CSP Profiles', 'vcns-security-automation-manager' ),
