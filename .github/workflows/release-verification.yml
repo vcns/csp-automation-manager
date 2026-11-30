@@ -738,7 +738,8 @@ jobs:
 
   compat-matrix:
     name: Compatibility matrix (WordPress ${{ matrix.wp }}, PHP ${{ matrix.php }})
-    # tools/docker-matrix against the newest WordPress release and trunk, on
+    # tools/docker-matrix against the newest WordPress release, the current
+    # beta/RC (the newest release again when none is in progress) and trunk, on
     # the oldest and newest PHP SAM supports: checks a-g in its README
     # (activation, debug.log, every SAM admin page in a real browser, the
     # menu, media and the editor under the admin CSP, Traffic Guard during
@@ -756,7 +757,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wp: [latest, nightly]
+        wp: [latest, beta, nightly]
         php: ['8.1', '8.6']
     steps:
       - name: Checkout
@@ -774,6 +775,11 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Run the matrix leg
+        # Docker Hub: GitHub-hosted runners pull from it without the anonymous
+        # limit, where the harness's local default (Amazon's public mirror)
+        # answers runners with 429 "Data limit exceeded".
+        env:
+          REGISTRY: docker.io/library
         run: bash tools/docker-matrix/run.sh "${{ matrix.wp }}" "${{ matrix.php }}"
 
       - name: Summarise

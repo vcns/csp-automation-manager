@@ -596,16 +596,25 @@ async function media(file) {
 	// list view.
 	check('e2', ['media-new', 'editor'].every((w) => ok(enf, w)) && listOk(enf) ? 'pass' : 'fail', desc(enf));
 	check('e3', ['media-new', 'editor'].every((w) => ok(both, w)) && listOk(both) ? 'pass' : 'fail', desc(both));
+	// e-editor and e-grid only say something when the browser really got
+	// SAM's enforced policy: without #497, WordPress 7.1+ core replaced it
+	// and these screens "passed" with no admin policy at all.
+	const enforced = (r) => r.uploads.every((u) => u.sam_csp === 'enforce');
+	const notEnforced = (r) => `${r.label}: SAM's admin policy wasn't received (${r.uploads.map((u) => `${u.where} ${u.sam_csp}`).join(', ')})`;
 	// e-editor: the block editor's editing canvas under enforce.
-	check('e-editor', [enf, both].every(canvasOk) ? 'pass' : 'fail', [enf, both].map((r) => `${r.label}: canvas ${get(r, 'editor').canvas}`).join(' | '));
+	check(
+		'e-editor',
+		[enf, both].every((r) => enforced(r) && canvasOk(r)) ? 'pass' : 'fail',
+		[enf, both].map((r) => (enforced(r) ? `${r.label}: canvas ${get(r, 'editor').canvas}` : notEnforced(r))).join(' | ')
+	);
 	// e-grid: the Media Library grid and the media window (opened by a real
 	// click) under enforce. Both build their views with wp.template()
 	// (underscore's _.template, i.e. new Function), which needs 'unsafe-eval'.
-	const gridWorks = [enf, both].every((r) => ok(r, 'grid') && modalOpened(r));
+	const gridWorks = [enf, both].every((r) => enforced(r) && ok(r, 'grid') && modalOpened(r));
 	check(
 		'e-grid',
 		gridWorks ? 'pass' : 'fail',
-		`${[enf, both].map((r) => `${r.label}: grid ${ok(r, 'grid') ? 'ok' : 'FAILED'}, media window ${get(r, 'editor').modal}`).join(' | ')}`
+		[enf, both].map((r) => (enforced(r) ? `${r.label}: grid ${ok(r, 'grid') ? 'ok' : 'FAILED'}, media window ${get(r, 'editor').modal}` : notEnforced(r))).join(' | ')
 	);
 }
 

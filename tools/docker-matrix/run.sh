@@ -3,6 +3,8 @@
 #
 #   tools/docker-matrix/run.sh <wp> <php>      e.g. run.sh 7.2 8.6
 #   tools/docker-matrix/run.sh latest 8.1      the newest WordPress release
+#   tools/docker-matrix/run.sh beta 8.6        the current beta or RC (the
+#                                              newest release when there is none)
 #   tools/docker-matrix/run.sh nightly 8.6     WordPress trunk
 #
 # Brings the environment up, installs WordPress with an admin and an editor,
@@ -20,6 +22,13 @@ SLUG="${WP}-${PHP}"
 OUT="$DIR/results/$SLUG"
 export REGISTRY="${REGISTRY:-public.ecr.aws/docker/library}"
 
+# The current beta/RC, as WordPress's own update check offers it to sites
+# on the beta channel; the newest release when no beta is in progress.
+beta_version() {
+	curl -fsS 'https://api.wordpress.org/core/version-check/1.7/?channel=beta' |
+		grep -o '"current":"[^"]*"' | head -1 | cut -d'"' -f4
+}
+
 # ── Environment table (README.md records why each base was chosen) ──────
 case "$SLUG" in
 6.4-8.1) BASE="wordpress:6.4-php8.1-apache" CORE="" ;;
@@ -32,6 +41,13 @@ case "$SLUG" in
 7.2-8.6) BASE="wordpress:beta-php8.6-apache" CORE="" ;;
 # Whatever WordPress is newest when this runs (the CI job's targets).
 latest-8.[1-9]) BASE="php:${PHP}-apache" CORE="latest" PORT="880${PHP#8.}" ;;
+beta-8.[1-9])
+	BASE="php:${PHP}-apache" CORE="$(beta_version)" PORT="870${PHP#8.}"
+	[ -n "$CORE" ] || {
+		echo "Could not read the current beta from api.wordpress.org" >&2
+		exit 2
+	}
+	;;
 nightly-8.[1-9]) BASE="php:${PHP}-apache" CORE="nightly" PORT="890${PHP#8.}" ;;
 *)
 	echo "No environment defined for WordPress $WP with PHP $PHP" >&2

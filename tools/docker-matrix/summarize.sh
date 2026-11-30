@@ -14,8 +14,9 @@ printf '\n'
 for f in "$DIR"/results/*/checks.tsv; do
 	[ -e "$f" ] || continue
 	env="$(basename "$(dirname "$f")")"
-	wp="$(sed -n 's/^wordpress=//p' "$(dirname "$f")/env.txt" 2>/dev/null)"
-	php="$(sed -n 's/^php=//p' "$(dirname "$f")/env.txt" 2>/dev/null)"
+	# A leg whose image never built has no env.txt.
+	wp="$(sed -n 's/^wordpress=//p' "$(dirname "$f")/env.txt" 2>/dev/null || true)"
+	php="$(sed -n 's/^php=//p' "$(dirname "$f")/env.txt" 2>/dev/null || true)"
 	printf '| %s (WP %s, PHP %s) |' "$env" "${wp:-?}" "${php:-?}"
 	for c in "${cols[@]}"; do
 		s="$(awk -F'\t' -v c="$c" '$1 == c { print $2 }' "$f" | tail -1)"

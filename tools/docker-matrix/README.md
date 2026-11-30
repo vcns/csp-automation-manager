@@ -7,7 +7,12 @@ cd tools/docker-matrix && npm install && npx playwright install chromium   # onc
 bash tools/docker-matrix/run.sh 7.2 8.6        # one environment
 KEEP=1 bash tools/docker-matrix/run.sh 7.2 8.6 # leave it running at http://localhost:8726
 ONLY=c,d bash tools/docker-matrix/run.sh 6.4 8.1  # a subset of the browser checks
+bash tools/docker-matrix/run.sh latest 8.1     # the newest WordPress release
+bash tools/docker-matrix/run.sh beta 8.6       # the current beta/RC (api.wordpress.org beta channel)
+bash tools/docker-matrix/run.sh nightly 8.6    # trunk
 ```
+
+`latest`, `beta` and `nightly` build from `php:<version>-apache` and download core at that version. `release-verification.yml`'s `compat-matrix` job runs all three on PHP 8.1 and 8.6.
 
 `run.sh` does the following:
 

@@ -101,8 +101,8 @@ uploads work under enforce only on 7.2. Settings → Security Health reports
 this as "Admin editing screens".
 
 `release-verification.yml`'s `compat-matrix` job runs the harness against
-the newest WordPress release and trunk (`latest`, `nightly`) on PHP 8.1 and
-8.6. It runs on every `release/*` PR, weekly, by hand, and on any PR labelled
+the newest WordPress release, the current beta/RC and trunk (`latest`,
+`beta`, `nightly`) on PHP 8.1 and 8.6. It runs on every `release/*` PR, weekly, by hand, and on any PR labelled
 `run-compat-matrix`. It gates on a, b, c, d, e1, f and g; the
 admin-enforce rows are reported, not gated.
 
@@ -146,8 +146,8 @@ job, "by hand" is a run of the harness recorded above.
    and option this plugin creates, run `uninstall.php`, assert the database
    and options table are clean.
 5. ~~Extend the WordPress axis~~ -- partly done: the `compat-matrix` job
-   runs `tools/docker-matrix` against the newest release and trunk weekly
-   and on release branches. The install/upgrade jobs are still pinned to
+   runs `tools/docker-matrix` against the newest release, the current beta/RC
+   and trunk weekly and on release branches. The install/upgrade jobs are still pinned to
    WordPress 6.7.
 6. Add rollback testing once #160 lands (prioritised immediately after this
    in the consolidation sequence -- see `docs/consolidation-ledger.md`).
