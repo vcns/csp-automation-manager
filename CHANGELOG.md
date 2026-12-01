@@ -4,6 +4,76 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project follows semantic versioning for plugin releases.
 
+## [2.16.0] - 2026-11-30
+
+### Fixed
+
+- **Data retention was switched off by saving Automation Settings** (#492, #494). `wp_sam_violation_retention_days` was registered in `wp_sam_settings_group` with an `absint` sanitizer but had no field on that group's form. `options.php` writes every option in a group, using null for a missing field, so each save of Control → Automation Settings stored 0 ("keep everything") and stopped every daily purge.
+  - `WP_SAM\Data_Retention` now owns the setting. Its sanitizer keeps the stored value when nothing is posted and caps the value at 3650 days.
+  - The setting has a field: Control → Automation Settings → Data Retention. A warning shows while it is 0. Observe → Continuous Intelligence states the period and links to it.
+  - `Activator::migrate_repair_zeroed_retention()` runs once, guarded by the flag `wp_sam_retention_repaired`. It sets a stored 0 back to 90 and logs `retention_repaired` as a warning, which shows as an admin notice. A 0 chosen afterwards is kept.
+- **Uninstall left most tables behind** (#492). `uninstall.php` dropped 14 of the plugin's tables; it now drops every one `Activator::get_table_suffixes()` creates, and a test keeps the two lists in step. It also deletes any remaining `wp_sam_*` options and transients by prefix after the named ones.
+
+- **Same-origin scripts and workers could never be allowed** (#496). `script-src`, `script-src-elem` and `worker-src` default to no `'self'`, and both `Violation_Reporter` and `Discovery` dropped every same-origin source, so a file on the site's own host that loaded without the nonce stayed blocked with nothing to approve. Google tag gateway's `/gtm/gtm.js` is one example.
+  - `CSP\Same_Origin_Source` turns such a violation into a For Review proposal for the exact path: `source_scheme` `self`, the path in `source_host`, case preserved.
+  - `Policy_Builder` emits it as the site's current origin plus the path, never `'self'`, and re-checks the path first.
+  - `proposable_path()` refuses the REST prefix, the uploads directory, `.php` endpoints, directories, `rest_route`/`_jsonp`/`jsonp`/`callback` queries, dot segments and any `%`.
+  - The decision engine hard-excludes these rows from automation (`CSP-SRC-005`).
+  - Storing the path keeps the site's hostname out of configuration exports.
+
+- **WordPress 7.1+ replaced the enforced admin policy** (#497). Core's `send_frame_options_header()` sends `Content-Security-Policy: frame-ancestors 'self';` with `header()` at `admin_init`/`login_init` priority 10, which replaced SAM's enforced admin header sent at priority 1. `Policy_Builder::reassert_policy_header()` runs at `PHP_INT_MAX` on both hooks. If SAM's exact header line is no longer in `headers_list()`, it adds it back without replacing core's. Report-only was never affected, because its header has a different name.
+  - `Activator::migrate_hold_admin_csp_for_editing()` sets an enforcing admin profile back to report-only once, guarded by `wp_sam_admin_csp_held_v49`. It logs `admin_csp_held_for_editing`, linking to Control → CSP Profiles. It is skipped when the v47 hold ran in the same activation.
+  - Reason: the `tools/docker-matrix` run on WordPress 6.4, 7.1 and 7.2 showed an enforced admin policy breaks the editing screens. On 7.1 and 7.2 the block editor's `blob:` canvas is blocked by `frame-src`; on 6.4 the editor needs `'unsafe-eval'`; on every version the Media Library grid and media window need `'unsafe-eval'`.
+- **Uploads failed under an enforced admin policy on WordPress 7.2** (#501). WordPress 7.1+ processes images in the browser: in the block editor since 7.1, and at Add New Media File and in the Media Library since 7.2.
+  - That pipeline needs `'unsafe-eval'`, `'wasm-unsafe-eval'`, `worker-src blob:` and `connect-src blob:`, and WordPress has no fallback once it is blocked.
+  - `CSP\Client_Side_Media_Guard` returns false from core's `wp_client_side_media_processing_enabled` while the admin surface is enforced, so uploads go to the server.
+  - Settings → Security Health gains an "Admin editing screens" row (health model v4). Control → CSP Profiles, the enforce prompt and the user guide say what an enforced admin policy breaks.
+- **Worker reports filed under the wrong surface** (#500). A worker's report has an empty or `blob:`/`about:` document URI, so `surface_from_document_uri()` fell back to frontend, and an admin worker's report could raise a false conflict warning. `handle()` now passes the endpoint's `surface` hint, which is used when the document URI has no host.
+- **WP-CLI uninstall left a transient** (#498). Shutdown callbacks (`Request_Observer::flush_identity_write()`, `Page_Cache_Purger::check()`) ran after `uninstall.php` and wrote again. `Plugin::is_being_uninstalled()` guards both.
+
+### Changed
+
+- Tested up to WordPress 7.2, on PHP 8.1, 8.3, 8.5 and 8.6 (`tools/docker-matrix`, #499). `release-verification.yml` gains a `compat-matrix` job that runs the harness against the newest WordPress release, the current beta/RC and trunk, on PHP 8.1 and 8.6, weekly and on every `release/*` PR.
+- **Coding standards** (#503). PHPCS checks `WordPress-Extra` and `WordPressVIPMinimum` (`automattic/vipwpcs` 3.1.0, a dev dependency) instead of `WordPress-Core` alone, so CI now runs the escaping, nonce, input-sanitisation and prepared-SQL sniffs. `phpcs.xml.dist` records each excluded rule and the reason. Code changed to pass them:
+  - integer `printf` arguments are cast with `(int)`;
+  - `Internal_Script_Integrity_Builder` checks that the asset is a readable file instead of silencing `filemtime()`, `filesize()` and `file_get_contents()` with `@`;
+  - configuration import compares `file_get_contents()` with `false`, so a failed read no longer reaches `json_decode()` (validation already rejected it);
+  - `Policy_Change_Manager` loses two unused locals, and `Page_Cache_Purger`'s nested arrow functions are closures. Behaviour is unchanged.
+
+### Added
+
+- **Wider retention** (#492). The daily scan also deletes:
+  - `sam_scanner_identities` rows not seen within the window, except those in `Scanner_Identity_Store::DECISION_STATES`;
+  - `sam_geoip_cache` rows older than the window, as `sam_asn_cache` rows already were.
+- **Network-rule block records** (#491). `Traffic_Guard` used to answer an ASN or country rule match with a 403 and keep no record. `Intelligence\Network_Rule_Hit_Store` now counts each block before the 403 in the new table `sam_network_rule_hits`: one upsert per request, one row per UTC day, rule and address, with the latest surface and path (never the query string).
+  - **Control → Traffic Controls → Network Intelligence → Geo-IP** shows requests and addresses blocked per country over the last 7 days, and the 20 most recently blocked addresses.
+  - The **Network Rules** list gains a "Blocked, last 7 days" column.
+  - Rows are deleted after the retention window. They are cleared by Reset Plugin Data and excluded from configuration export and pre-migration snapshots.
+- **IP filter ranges** (#490). The IP filter on Observe → Continuous Intelligence → Identities (`Table_Query::ip_where()`) accepts:
+  - part of an address, as before;
+  - `*` wildcards matched against the whole address;
+  - IPv4 CIDR ranges, via `INET_ATON()`;
+  - IPv6 CIDR ranges, via `HEX(INET6_ATON())`, which needs MySQL 5.6.3 or MariaDB 10.0.12.
+
+  A malformed range matches nothing and the page says why.
+- **Traffic-Advice on Control → Traffic Controls → Network Intelligence → Well-Known Files** (#493). This is the eighth well-known file: `/.well-known/traffic-advice` from the Traffic Advice draft, which private prefetch proxies read. Chrome's proxy, which prefetches Google Search results, answers to `prefetch-proxy`.
+  - **Templates.** `disallow` and a `fraction` of 0.5.
+  - **Checks** (`Traffic_Advice::problems()`). They refuse:
+    - text that isn't JSON, or isn't a non-empty list;
+    - an entry that isn't an object, or has no `user_agent`;
+    - a non-boolean `disallow`, or a `fraction` outside 0 to 1;
+    - unknown fields, a wrong-case `prefetch-proxy`, a repeated `user_agent`, and entries that advise nothing.
+  - **Serving.** `Content-Type: application/trafficadvice+json` and `Cache-Control: public, max-age=1800`.
+  - **Post-save check.** A copy served with another media type counts as not served.
+  - **Daily reading.** `Traffic_Advice_Store` reads the live file with Refresh Now (`wp_sam_traffic_advice_refresh`). The table summarises what prefetch proxies are told and warns about the wrong media type.
+  - **Detector.** `Traffic_Advice_Detector` (`TRAFFICADVICE-001`) notes fetches of the file, recorded for correlation only.
+- **Google tag gateway recommendation** (#502). `Recommendation_Rule_Google_Tag_Gateway` fires when Site Kit by Google places Tag Manager, Analytics or Ads tags without its Google tag gateway for advertisers. It reads Site Kit's own options: `googlesitekit_active_modules`, each module's settings, and `googlesitekit_google_tag_gateway`.
+  - It reports one of four states: off; on but `measurement.php` blocked; on but Google's service unreachable; on but not yet confirmed.
+  - Risk is medium when the frontend already approves `www.googletagmanager.com` for scripts.
+  - Recommendations can now carry optional `docs` links, shown on the Recommendations tab and in the Action Centre.
+
+Database schema v49: adds `sam_network_rule_hits`.
+
 ## [2.15.0] - 2026-11-18
 
 ### Added
