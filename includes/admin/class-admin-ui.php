@@ -97,6 +97,7 @@ use WP_SAM\Intelligence\Ip_Resolver;
 use WP_SAM\Intelligence\Ip_Rule_Store;
 use WP_SAM\Intelligence\Iso_Countries;
 use WP_SAM\Intelligence\Mta_Sts_Txt_Store;
+use WP_SAM\Intelligence\Traffic_Advice_Store;
 use WP_SAM\Intelligence\Network_Rule_Store;
 use WP_SAM\Intelligence\Own_Address_Store;
 use WP_SAM\Intelligence\Recommendation_Dismissal_Store;
@@ -250,6 +251,7 @@ class Admin_UI {
 		add_action( 'admin_post_wp_sam_ads_txt_refresh', array( $this, 'handle_ads_txt_refresh' ) );
 		add_action( 'admin_post_wp_sam_app_ads_txt_refresh', array( $this, 'handle_app_ads_txt_refresh' ) );
 		add_action( 'admin_post_wp_sam_mta_sts_txt_refresh', array( $this, 'handle_mta_sts_txt_refresh' ) );
+		add_action( 'admin_post_wp_sam_traffic_advice_refresh', array( $this, 'handle_traffic_advice_refresh' ) );
 		add_action( 'admin_post_wp_sam_well_known_save', array( $this, 'handle_well_known_save' ) );
 		add_action( 'admin_post_wp_sam_well_known_remove', array( $this, 'handle_well_known_remove' ) );
 		add_action( 'admin_post_wp_sam_save_cert_settings', array( $this, 'handle_save_cert_settings' ) );
@@ -598,8 +600,10 @@ class Admin_UI {
 			'wp_sam_policy_header_name'            => array( $this, 'sanitize_policy_header_name' ),
 			'wp_sam_automation_config'             => array( $this, 'sanitize_automation_config' ),
 			Page_Cache_Purger::OPTION_ENABLED      => array( Page_Cache_Purger::class, 'sanitize_enabled' ),
-			// Data retention: days to keep violation reports (0 = keep forever).
-			'wp_sam_violation_retention_days'      => 'absint',
+			// Data retention: days to keep violation reports and visitor
+			// records (0 = keep forever). See Data_Retention for why this
+			// can't simply be absint().
+			\WP_SAM\Data_Retention::OPTION         => array( \WP_SAM\Data_Retention::class, 'sanitize' ),
 		);
 
 		foreach ( $settings as $option => $callback ) {
@@ -931,6 +935,7 @@ class Admin_UI {
 						'scanError'              => __( 'Scan failed. Check error log.', 'vcns-security-automation-manager' ),
 						'reasonRequired'         => __( 'A decision reason is required.', 'vcns-security-automation-manager' ),
 						'enforceReasonPrompt'    => __( 'Reason for promoting this surface to enforce mode:', 'vcns-security-automation-manager' ),
+						'enforceAdminMediaNote'  => __( "Enforcing Admin stops WordPress's editing screens working: the block editor's editing area stays blank, and the Media Library grid view and the media window don't open. Keep Admin in report-only on any site where people edit content.", 'vcns-security-automation-manager' ),
 						'failedSwitchMode'       => __( 'Failed to switch mode.', 'vcns-security-automation-manager' ),
 						'failedSave'             => __( 'Failed to save.', 'vcns-security-automation-manager' ),
 						'failedSwitchAutomation' => __( 'Failed to switch automation mode.', 'vcns-security-automation-manager' ),
@@ -1392,9 +1397,9 @@ class Admin_UI {
 			$this->redirect_to_recovery_import( 'failed', __( 'No file was uploaded.', 'vcns-security-automation-manager' ) );
 		}
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_file_get_contents,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- a temp upload path, not a plugin-tree file; WP_Filesystem is unavailable this early and unnecessary for a one-shot read of PHP's own upload temp file.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_file_get_contents,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown -- a temp upload path, not a plugin-tree file; WP_Filesystem is unavailable this early and unnecessary for a one-shot read of PHP's own upload temp file.
 		$contents = file_get_contents( $_FILES['wp_sam_import_file']['tmp_name'] );
-		$decoded  = null !== $contents ? json_decode( $contents, true ) : null;
+		$decoded  = false !== $contents ? json_decode( $contents, true ) : null;
 
 		$portability = new Config_Portability( $this->plugin->audit );
 		$validation  = $portability->validate( $decoded );
@@ -2303,6 +2308,23 @@ class Admin_UI {
 		exit;
 	}
 
+	/**
+	 * Handles the traffic-advice refresh form post: checks the nonce and the manage_options capability, refreshes the reading, then redirects to `security-automation-manager-traffic&tab=network-intelligence&subtab=well-known`.
+	 *
+	 * @return void
+	 */
+	public function handle_traffic_advice_refresh(): void {
+		check_admin_referer( 'wp_sam_traffic_advice_refresh' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to refresh the traffic advice.', 'vcns-security-automation-manager' ) );
+		}
+
+		( new Traffic_Advice_Store() )->refresh();
+
+		wp_safe_redirect( admin_url( 'admin.php?page=security-automation-manager-traffic&tab=network-intelligence&subtab=well-known' ) );
+		exit;
+	}
+
 	/** The editor for one file on Control → Traffic Controls → Network Intelligence → Well-Known Files. */
 	public static function well_known_editor_url( string $key, array $args = array() ): string {
 		return add_query_arg(
@@ -2788,9 +2810,9 @@ class Admin_UI {
 			}
 
 			// Only the selected provider's credential fields are read; an empty
-			// submitted value keeps the stored secret (a non-empty one replaces
-			// it), so redisplayed forms never round-trip plaintext. Fields the
-			// provider marks 'secret' => false (plain values such as an
+			// submitted value keeps the stored secret and a non-empty one replaces
+			// it, so redisplayed forms never round-trip plaintext. Fields the
+			// provider marks as not secret (plain values such as an
 			// account/zone name or endpoint host, never an API key or token)
 			// get real sanitization; fields without that flag default to
 			// secret and are only unslashed, never run through
@@ -3205,7 +3227,7 @@ class Admin_UI {
 				);
 
 			case 'policy_change':
-				if ( 'admin_csp_held_report_only' === $event ) {
+				if ( in_array( $event, array( 'admin_csp_held_report_only', 'admin_csp_held_for_editing' ), true ) ) {
 					return array(
 						'url'   => $csp( 'profiles' ),
 						'label' => __( 'Open Control → CSP Profiles', 'vcns-security-automation-manager' ),
@@ -3247,15 +3269,22 @@ class Admin_UI {
 				);
 
 			case 'scheduler':
+				if ( 'retention_repaired' === $event ) {
+					return array(
+						'url'   => $csp( 'settings' ) . '#wp-sam-data-retention',
+						'label' => __( 'Open Control → Automation Settings', 'vcns-security-automation-manager' ),
+					);
+				}
 				if ( str_starts_with( $event, 'tor_exit_list_' ) ) {
 					return array(
 						'url'   => $network( 'tor' ),
 						'label' => __( 'Open Control → Traffic Controls → Tor Exit List', 'vcns-security-automation-manager' ),
 					);
 				}
-				// The seven well-known-file refreshes (robots_rules_, agents_rules_,
-				// security_txt_, humans_txt_, ads_txt_, app_ads_txt_, mta_sts_txt_).
-				if ( 1 === preg_match( '/^(robots_rules|agents_rules|security_txt|humans_txt|ads_txt|app_ads_txt|mta_sts_txt)_/', $event ) ) {
+				// The eight well-known-file refreshes (robots_rules_, agents_rules_,
+				// security_txt_, humans_txt_, ads_txt_, app_ads_txt_, mta_sts_txt_,
+				// traffic_advice_).
+				if ( 1 === preg_match( '/^(robots_rules|agents_rules|security_txt|humans_txt|ads_txt|app_ads_txt|mta_sts_txt|traffic_advice)_/', $event ) ) {
 					return array(
 						'url'   => $network( 'well-known' ),
 						'label' => __( 'Open Control → Traffic Controls → Well-Known Files', 'vcns-security-automation-manager' ),
@@ -3491,6 +3520,7 @@ class Admin_UI {
 			wp_send_json_error( array( 'message' => __( 'Invalid source ID.', 'vcns-security-automation-manager' ) ) );
 		}
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- every caller (ajax_*_source) runs check_ajax_referer() and current_user_can() first.
 		$reason = sanitize_text_field( wp_unslash( $_POST['reason'] ?? '' ) );
 		if ( '' === trim( $reason ) ) {
 			wp_send_json_error( array( 'message' => __( 'A decision reason is required.', 'vcns-security-automation-manager' ) ) );

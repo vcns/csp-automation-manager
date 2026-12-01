@@ -195,6 +195,11 @@ final class Page_Cache_Purger {
 	 * @return void
 	 */
 	public function check(): void {
+		// Runs on shutdown, which follows uninstall.php in a WP-CLI uninstall.
+		if ( \WP_SAM\Plugin::is_being_uninstalled() ) {
+			return;
+		}
+
 		$current = $this->fingerprint();
 		if ( '' === $current ) {
 			return;
@@ -326,20 +331,28 @@ final class Page_Cache_Purger {
 	 * @return list<array{name: string, detect: callable():bool, purge: callable():void}>
 	 */
 	public static function default_caches(): array {
-		$action   = static fn ( string $name, string $hook ): array => array(
-			'name'   => $name,
-			'detect' => static fn (): bool => false !== has_action( $hook ),
-			'purge'  => static function () use ( $hook ): void {
-				do_action( $hook ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- another plugin's documented purge hook.
-			},
-		);
-		$function = static fn ( string $name, string $function_name ): array => array(
-			'name'   => $name,
-			'detect' => static fn (): bool => function_exists( $function_name ),
-			'purge'  => static function () use ( $function_name ): void {
-				$function_name();
-			},
-		);
+		$action   = static function ( string $name, string $hook ): array {
+			return array(
+				'name'   => $name,
+				'detect' => static function () use ( $hook ): bool {
+					return false !== has_action( $hook );
+				},
+				'purge'  => static function () use ( $hook ): void {
+					do_action( $hook ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- another plugin's documented purge hook.
+				},
+			);
+		};
+		$function = static function ( string $name, string $function_name ): array {
+			return array(
+				'name'   => $name,
+				'detect' => static function () use ( $function_name ): bool {
+					return function_exists( $function_name );
+				},
+				'purge'  => static function () use ( $function_name ): void {
+					$function_name();
+				},
+			);
+		};
 
 		return array(
 			$action( 'LiteSpeed Cache', 'litespeed_purge_all' ),

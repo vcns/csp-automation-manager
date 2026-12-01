@@ -419,6 +419,10 @@ $conflict_notices     = ! empty( $conflict_notices_raw ) ? $conflict_notices_raw
 		</tbody>
 	</table>
 	</div>
+	<p class="description">
+		<strong><?php esc_html_e( 'Before enforcing Admin:', 'vcns-security-automation-manager' ); ?></strong>
+		<?php esc_html_e( "Enforcing Admin stops WordPress's editing screens working. The block editor's editing area is loaded from a blob: address, which the Admin policy blocks, so it stays blank (on older versions, such as WordPress 6.4, the editor doesn't load at all). The Media Library grid view and the media window need 'unsafe-eval', which SAM never allows. No Bypass Best Practices toggle restores these screens. The Media Library's list view keeps working, and on WordPress 7.2 so do uploads from Media → Add New Media File. Keep Admin in report-only on any site where people edit content.", 'vcns-security-automation-manager' ); ?>
+	</p>
 
 	<?php elseif ( 'sources' === $tab ) : ?>
 	<!-- ── Sources tab ────────────────────────────────────────────────────── -->
@@ -625,8 +629,12 @@ $conflict_notices     = ! empty( $conflict_notices_raw ) ? $conflict_notices_raw
 			<td class="wp-sam-col-surface"><?php echo esc_html( $src['surface'] ); ?></td>
 			<td class="wp-sam-col-technical"><code><?php echo esc_html( $src['directive'] ); ?></code></td>
 			<td class="wp-sam-col-technical">
+				<?php if ( \WP_SAM\CSP\Same_Origin_Source::SCHEME === ( $src['source_scheme'] ?? '' ) ) : ?>
+				<code><?php echo esc_html( \WP_SAM\CSP\Same_Origin_Source::label( (string) $src['source_host'] ) ); ?></code>
+				<?php else : ?>
 				<code><?php echo esc_html( $src['source_host'] ); ?></code>
-				<?php echo Known_Source_Badge::render( (string) $src['source_host'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes internally. ?>
+					<?php echo Known_Source_Badge::render( (string) $src['source_host'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes internally. ?>
+				<?php endif; ?>
 			</td>
 			<td class="wp-sam-col-status">
 				<?php echo Risk_Badge::render( (string) ( $src['risk_level'] ?? 'low' ), (string) ( $src['risk_reason'] ?? '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes internally. ?>
@@ -1744,6 +1752,32 @@ $conflict_notices     = ! empty( $conflict_notices_raw ) ? $conflict_notices_raw
 						value="<?php echo esc_attr( get_option( 'wp_sam_notify_email', get_option( 'admin_email' ) ) ); ?>"
 						class="regular-text" />
 					<p class="description"><?php esc_html_e( 'Receive an email when the policy changes after a scheduled scan.', 'vcns-security-automation-manager' ); ?></p>
+				</td>
+			</tr>
+		</table>
+
+		<!-- ── Data retention ─────────────────────────────────────────────── -->
+		<?php $retention_days = \WP_SAM\Data_Retention::days(); ?>
+		<h2 class="title" id="wp-sam-data-retention"><?php esc_html_e( 'Data Retention', 'vcns-security-automation-manager' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="<?php echo esc_attr( \WP_SAM\Data_Retention::OPTION ); ?>"><?php esc_html_e( 'Keep records for (days)', 'vcns-security-automation-manager' ); ?></label></th>
+				<td>
+					<input type="number" id="<?php echo esc_attr( \WP_SAM\Data_Retention::OPTION ); ?>" name="<?php echo esc_attr( \WP_SAM\Data_Retention::OPTION ); ?>"
+						value="<?php echo esc_attr( (string) $retention_days ); ?>"
+						min="0" max="<?php echo esc_attr( (string) \WP_SAM\Data_Retention::MAX_DAYS ); ?>" class="small-text" />
+					<p class="description">
+						<?php
+						printf(
+							/* translators: %d: default number of days */
+							esc_html__( 'Default: %d. Each daily scan deletes CSP and header violation reports, Continuous Intelligence events and identities, records of requests the country and ASN rules blocked, and cached ASN and Geo-IP lookups older than this. Identities you have authorised or denied are kept. 0 keeps everything.', 'vcns-security-automation-manager' ),
+							(int) \WP_SAM\Data_Retention::DEFAULT_DAYS
+						);
+						?>
+					</p>
+					<?php if ( 0 === $retention_days ) : ?>
+					<div class="notice notice-warning inline"><p><?php esc_html_e( 'Nothing is being deleted, so visitor IP addresses, user agents and referrers build up in the database indefinitely.', 'vcns-security-automation-manager' ); ?></p></div>
+					<?php endif; ?>
 				</td>
 			</tr>
 		</table>

@@ -2,9 +2,9 @@
 Contributors: vcnstech
 Tags: security, csp, content security policy, hsts, ssl certificates
 Requires at least: 6.4
-Tested up to: 7.1.2
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.15.0
+Stable tag: 2.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -127,6 +127,23 @@ When an administrator configures automatic cPanel deployment, once a certificate
 
 == Changelog ==
 
+= 2.16.0 =
+
+* Fixed: saving Control → Automation Settings used to set the data-retention period to 0, which keeps everything, so on most sites violation reports and Continuous Intelligence records were never deleted. The period now has its own field under Control → Automation Settings → Data Retention (default 90 days), and saving that page no longer changes it. When you update, a period of 0 is set back to 90 days once, and a notice tells you. The next daily scan then deletes older records. Set it to 0 again if you want to keep everything.
+* Fixed: a script or worker file on your own site that reaches the page without the nonce, such as the first-party script Google tag gateway serves, could never be allowed. It now appears in Decide → For Review as "This site: /path", and approving it allows that exact file only. Paths under the REST API or uploads, PHP files and folders are never offered.
+* Fixed: on WordPress 7.1 and later, WordPress's own frame-protection header replaced the plugin's Content Security Policy on admin pages, so an Admin surface set to enforce wasn't enforced. The plugin now sends its policy again after WordPress does. An enforced Admin policy stops WordPress's editing screens working: the block editor's editing area stays blank, and the Media Library grid view and the media window don't open. So updating sets an Admin surface that's on enforce back to report-only once, with a notice. Keep Admin in report-only on any site where people edit content.
+* Fixed: on WordPress 7.2, uploads from Media → Add New Media File failed while the Admin surface was enforced. The plugin now turns off WordPress's in-browser image processing while Admin is enforced, so uploads are processed on the server. Settings → Security Health shows which editing screens an enforced Admin policy stops, and Control → CSP Profiles warns you before you enforce Admin.
+* Fixed: CSP reports from web workers started on admin pages were filed under the frontend, which could show a false conflict warning. They're now filed under the surface that started the worker.
+* Fixed: deleting the plugin now removes all of its database tables and settings. Before, more than half of its tables were left behind.
+* Fixed: uninstalling the plugin with WP-CLI could leave a temporary record behind.
+* Added: Settings → Recommendations suggests turning on Site Kit's Google tag gateway for advertisers when Site Kit loads Google tags from www.googletagmanager.com, with links to Site Kit's and Google's documentation. The gateway serves your tags from your own site, so the frontend policy doesn't need to allow Google's tag host.
+* Added: the daily scan also deletes Continuous Intelligence identities and cached Geo-IP lookups older than the retention period. Identities you have authorised or denied are kept.
+* Added: Control → Traffic Controls → Network Intelligence → Geo-IP shows what the Country Block List blocked over the last 7 days: requests and addresses per country, and the most recently blocked addresses with the paths they asked for. The Network Rules list shows how many requests each rule blocked.
+* Added: the IP address filter on Observe → Continuous Intelligence → Identities accepts * wildcards, such as 172.70.*, and address ranges, such as 172.64.0.0/13 or 2400:cb00::/32.
+* Added: Traffic-Advice on Control → Traffic Controls → Network Intelligence → Well-Known Files. It tells private prefetch proxies, such as the one Chrome uses to load pages from Google Search results before anyone clicks, whether they may prefetch your pages or how many. Templates turn them off or reduce their traffic. The plugin serves it as application/trafficadvice+json, the only type proxies accept, and warns if something else serves the file with another type.
+* Changed: tested up to WordPress 7.2.
+* Changed: the plugin's PHP code is now checked against the WordPress-Extra and WordPress VIP coding standards, which add rules for output escaping, nonces, input sanitisation and database queries.
+
 = 2.15.0 =
 
 * Added: MTA-STS.txt on Control → Traffic Controls → Network Intelligence → Well-Known Files. MTA-STS tells other mail servers that email for your domain must arrive over an encrypted connection, to a mail server you name, with a valid certificate. The editor starts from a policy in testing mode that lists the mail servers your domain's MX records name. In enforce mode it refuses a policy that leaves one of them out, because mail servers that follow the policy would stop delivering to it. After you save, the plugin fetches the policy the way mail servers do.
@@ -225,9 +242,5 @@ When an administrator configures automatic cPanel deployment, once a certificate
 = 2.9.107 =
 
 * Security: removed the direct-Stripe checkout path from the commercial-only Fully Automatic upgrade extension (Stripe secret/price/webhook key storage and the checkout AJAX handler). This path was never functional in either public release channel and has no evidence of real customer use, but its plaintext-secret storage was flagged as an unmitigated finding in this project's own threat model. Any values from a previous private/commercial build are actively removed on upgrade. Fully Automatic mode remains registered as a product concept but is unreachable until a replacement entitlement source is built.
-
-= 2.9.106 =
-
-* Added: Recommendations Engine (Phase 4F) gains a fifth and final rule for this phase -- a detector an administrator has disabled that had real matches recorded in the week before (or up to) being switched off now surfaces a suggestion to confirm that was deliberate, since a disabled detector is never evaluated at all going forward.
 
 Full changelog history: https://github.com/vcns/security-automation-manager/blob/main/CHANGELOG.md

@@ -3,7 +3,7 @@
  * Plugin Name:       Security Automation Manager
  * Plugin URI:        https://github.com/vcns/security-automation-manager
  * Description:       Self-learning security headers, built-in attack detection and rate limiting, file-integrity monitoring, and free TLS certificates. No paywall.
- * Version:           2.15.0
+ * Version:           2.16.0
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            VCNS Tech Ltd
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // ── Core constants ────────────────────────────────────────────────────────────
-define( 'WP_SAM_VERSION', '2.15.0' );
+define( 'WP_SAM_VERSION', '2.16.0' );
 
 /**
  * Schema version. Increment whenever a database schema change is made.
@@ -341,8 +341,15 @@ define( 'WP_SAM_VERSION', '2.15.0' );
  *        changed file is recorded as drift for an administrator to
  *        re-approve or reclassify; a fetch failure is recorded separately
  *        and never as drift. Nothing is approved automatically.
+ *   v49: adds sam_network_rule_hits. Traffic_Guard used to answer an
+ *        ASN/country network-rule match with a 403 and keep no record of
+ *        it; Intelligence\Network_Rule_Hit_Store now counts each block per
+ *        UTC day, rule and address (with the last path, never the query
+ *        string), shown beside the Country Block List and the network
+ *        rules. Deleted after the data-retention window like request
+ *        events.
  */
-define( 'WP_SAM_DB_VERSION', '48' );
+define( 'WP_SAM_DB_VERSION', '49' );
 
 define( 'WP_SAM_FILE', __FILE__ );
 define( 'WP_SAM_DIR', plugin_dir_path( __FILE__ ) );
@@ -351,7 +358,7 @@ define( 'WP_SAM_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 
 $wp_sam_build_channel = WP_SAM_DIR . 'includes/build-channel.php';
 if ( is_readable( $wp_sam_build_channel ) ) {
-	require $wp_sam_build_channel;
+	require $wp_sam_build_channel; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- fixed path under WP_SAM_DIR.
 }
 unset( $wp_sam_build_channel );
 
@@ -378,14 +385,14 @@ spl_autoload_register(
 		// Public includes/ directory.
 		$file = WP_SAM_DIR . 'includes/' . $subdir . $filename;
 		if ( is_readable( $file ) ) {
-			require $file;
+			require $file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- path built from WP_SAM_DIR and a WP_SAM\\ class name.
 			return;
 		}
 
 		// offline/ directory: proprietary modules never committed to the repository.
 		$file = WP_SAM_DIR . 'offline/' . $subdir . $filename;
 		if ( is_readable( $file ) ) {
-			require $file;
+			require $file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- path built from WP_SAM_DIR and a WP_SAM\\ class name.
 		}
 	}
 );
@@ -400,7 +407,7 @@ spl_autoload_register(
 // loop body never runs.
 $wp_sam_extension_files = glob( WP_SAM_DIR . 'includes/extensions/*.php' );
 foreach ( false !== $wp_sam_extension_files ? $wp_sam_extension_files : array() as $wp_sam_extension_file ) {
-	require $wp_sam_extension_file;
+	require $wp_sam_extension_file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- glob() of this plugin's own includes/extensions/ directory.
 }
 unset( $wp_sam_extension_files, $wp_sam_extension_file );
 

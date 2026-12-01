@@ -450,7 +450,8 @@ $rollback_snapshots = Rollback_Guard::list_snapshots();
 				<td class="wp-sam-col-status">
 					<?php if ( $intelligence_detector_count > 0 ) : ?>
 						<?php
-						echo Status_Badge::render( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes internally.
+						// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Status_Badge::render() escapes every value it outputs.
+						echo Status_Badge::render(
 							Status_Badge::STATE_ACTIVE,
 							__( 'Observing', 'vcns-security-automation-manager' ),
 							sprintf(
@@ -459,14 +460,17 @@ $rollback_snapshots = Rollback_Guard::list_snapshots();
 								$intelligence_detector_count
 							)
 						);
+						// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 						?>
 					<?php else : ?>
 						<?php
-						echo Status_Badge::render( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+						// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Status_Badge::render() escapes every value it outputs.
+						echo Status_Badge::render(
 							Status_Badge::STATE_ACTIVE,
 							__( 'Observing', 'vcns-security-automation-manager' ),
 							__( 'Every request is observed and classified; no detectors are registered yet, so nothing is currently evaluated against them.', 'vcns-security-automation-manager' )
 						);
+						// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 						?>
 					<?php endif; ?>
 				</td>
@@ -873,6 +877,15 @@ $rollback_snapshots = Rollback_Guard::list_snapshots();
 			<?php if ( '' !== $wp_sam_ac_item['what_will_happen'] ) : ?>
 			<p class="description"><?php echo esc_html( $wp_sam_ac_item['what_will_happen'] ); ?></p>
 			<?php endif; ?>
+			<?php if ( ! empty( $wp_sam_ac_item['docs'] ) ) : ?>
+			<p class="description">
+				<?php esc_html_e( 'Documentation:', 'vcns-security-automation-manager' ); ?>
+				<?php foreach ( $wp_sam_ac_item['docs'] as $wp_sam_ac_doc_index => $wp_sam_ac_doc ) : ?>
+					<?php echo $wp_sam_ac_doc_index > 0 ? ' · ' : ''; ?>
+				<a href="<?php echo esc_url( (string) $wp_sam_ac_doc['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( (string) $wp_sam_ac_doc['label'] ); ?></a>
+				<?php endforeach; ?>
+			</p>
+			<?php endif; ?>
 			<?php if ( '' !== $wp_sam_ac_item['technical_detail'] ) : ?>
 			<details<?php echo 'technical' === $wp_sam_ac_prefs['presentation_depth'] ? ' open="open"' : ''; ?>>
 				<summary><?php esc_html_e( 'Technical details', 'vcns-security-automation-manager' ); ?></summary>
@@ -946,6 +959,15 @@ $rollback_snapshots = Rollback_Guard::list_snapshots();
 						);
 						?>
 					</p>
+					<?php if ( ! empty( $recommendation['docs'] ) && is_array( $recommendation['docs'] ) ) : ?>
+					<p class="description" style="margin:0.3em 0 0;">
+						<?php esc_html_e( 'Documentation:', 'vcns-security-automation-manager' ); ?>
+						<?php foreach ( $recommendation['docs'] as $recommendation_doc_index => $recommendation_doc ) : ?>
+							<?php echo $recommendation_doc_index > 0 ? ' · ' : ''; ?>
+						<a href="<?php echo esc_url( (string) $recommendation_doc['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( (string) $recommendation_doc['label'] ); ?></a>
+						<?php endforeach; ?>
+					</p>
+					<?php endif; ?>
 				</td>
 				<td class="wp-sam-col-status">
 					<?php
@@ -1636,8 +1658,8 @@ $rollback_snapshots = Rollback_Guard::list_snapshots();
 				printf(
 					/* translators: %d: number of built-in attack detectors, computed live */
 					esc_html__( 'rate limiting and progressive response (warn, throttle, temporary block, extended block) per surface; an explicit IP, ASN, and country allow/block list; %d built-in attack detectors (SQL injection, path traversal, webshell probes, credential stuffing, and more) plus your own custom fail2ban-style regex rules; and Tor exit, ASN, Geo-IP, and well-known-file (robots.txt, security.txt, ads.txt, and more) awareness. All observe-only until you explicitly promote a surface to enforce.', 'vcns-security-automation-manager' ),
-					$builtin_detector_count
-				); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_html__() escapes the translated string; %d is an integer.
+					(int) $builtin_detector_count
+				);
 				?>
 			</li>
 		</ul>
