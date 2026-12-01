@@ -48,6 +48,7 @@ phpcs.xml.dist
 
 # Developer documentation (not needed by end users)
 docs/
+.roadmap/
 requirements_spec.md
 research.md
 RESEARCH.md
